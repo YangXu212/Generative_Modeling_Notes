@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>随机桥与离散流匹配 · 两个交互示例</title>
+<style>
+:root{--ink:#172e41;--blue:#204e7c;--teal:#00766f;--warm:#aa4b19;--muted:#516679;--rule:#d4dfe4;--grid:#e3eaef;--sheet:#fff;--light:#f2f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.76 "Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1040px,92%);margin:0 auto;padding:40px 0 64px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3vw,34px);font-weight:680;letter-spacing:.02em;line-height:1.43}
+h2{font-size:clamp(20px,2.35vw,25px);line-height:1.53;font-weight:670}
+h2 span{color:var(--teal);font-weight:600;font-family:Georgia,serif;margin-right:.58em;white-space:nowrap}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;border-bottom:2px solid var(--blue);padding-bottom:20px}
+nav{display:flex;gap:20px;font-size:15px}
+a{color:var(--blue);text-underline-offset:4px}
+section{padding:32px 0 34px;scroll-margin:5px}
+section+section{border-top:1px solid var(--rule)}
+.lead{margin:.65em 0 1.18em;max-width:58em}
+.pair{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:center;gap:clamp(24px,4vw,50px)}
+.plot{min-width:0}
+svg{width:100%;height:268px;display:block;overflow:visible}
+svg text{font:14px "Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;fill:var(--muted);font-variant-numeric:tabular-nums}
+svg text.dark{font-weight:600;fill:var(--ink);font-size:15px}
+svg text.bad{font-weight:650;fill:var(--warm);font-size:15px}
+.tools{background:var(--light);padding:19px 22px;border-radius:6px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+strong,label{font-weight:620}
+output{font-weight:650;font-size:21px;color:var(--teal)}
+#err{color:var(--warm)}
+input[type=range]{margin:8px 0 0;width:100%;accent-color:var(--teal);cursor:pointer;display:block;height:26px}
+:focus-visible{outline:3px solid #3680c2;outline-offset:3px}
+.low,.head{font-size:14px;color:var(--muted)}
+.head{padding:10px 0 4px;margin-top:10px;border-top:1px solid var(--rule)}
+.legend{line-height:1.6;display:grid;gap:4px;font-size:15px}
+.legend .row>span{display:flex;gap:8px;align-items:center}
+.swatch{display:inline-block;width:24px;border-top:3px solid currentColor}
+.orange{color:var(--warm)}
+.navy{color:var(--blue)}
+.green{color:var(--teal)}
+.green.swatch{border-top-style:dashed}
+.navy.swatch{border-top-style:dotted}
+button{appearance:none;border:1px solid #c3d3dc;background:white;color:var(--ink);border-radius:4px;font:inherit;font-size:16px;min-height:40px;padding:2px 4px;cursor:pointer}
+button:hover{border-color:var(--blue)}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:9px 0 12px}
+.wide{grid-column:1/-1}
+math,.math{font-family:"Cambria Math",Cambria,Georgia,"Times New Roman",serif;font-size:1.08em}
+sup,sub{line-height:0}
+.note{margin-top:20px;padding-left:16px;border-left:3px solid var(--teal)}
+.note strong{color:var(--teal)}
+.detail{margin-top:15px}
+summary{width:fit-content;color:var(--blue);font-size:15px;font-weight:570;cursor:pointer;user-select:none}
+details p{margin-top:.7em}
+.formula{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px 1.6em;color:var(--ink);background:var(--light);padding:11px 12px;margin-top:10px;border-radius:4px;font-size:18px}
+.formula span{white-space:nowrap}
+@media(max-width:800px){
+main{padding:22px 0 32px;width:91%}
+.pair{grid-template-columns:1fr;gap:15px}
+.tools{grid-row:1;padding:13px 17px}
+section{padding:23px 0 26px}
+.lead{margin-bottom:12px}
+.note{margin-top:10px}
+svg{height:235px}
+}
+@media(max-width:390px){
+body{font-size:15px}
+.tools{padding:12px}
+.choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.formula{font-size:16px}
+}
+@media print{main{width:100%;padding:0}header nav{display:none}section{break-inside:avoid}.tools,button{print-color-adjust:exact}body{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>随机桥与离散流匹配</h1>
+<nav aria-label="示例导航"><a href="#bridge">§9.4–9.5　中间方差</a><a href="#masks">§10.3　并行揭示</a></nav>
+</header>
+<section id="bridge">
+<h2><span>§9.4–9.5</span>相同端点分布下的三条路径</h2>
+<p class="lead">起点和终点都服从标准正态分布。独立抽取两个端点再沿直线插值，中途的分布会收缩。将每个起点送回自身，分布始终不变。以布朗运动为参考的最优薛定谔桥则在中途扩散。</p>
+<div class="pair">
+<div class="plot"><svg id="variance" role="img" aria-label="独立直线插值、恒等传输和最优薛定谔桥在不同时刻的边缘方差"></svg></div>
+<div class="tools">
+<div class="row"><label for="sigma">参考过程的扩散系数 <i class="math">σ</i></label><output for="sigma" id="sd">1.50</output></div>
+<input type="range" id="sigma" min="0.05" max="2" step="0.05" value="1.5">
+<div class="row low"><span>0.05</span><span>2.00</span></div>
+<div class="head">中点方差　<span class="math"><i>t</i> = 1/2</span></div>
+<div class="legend">
+<div class="row"><span><i class="swatch orange"></i>最优薛定谔桥</span><b class="orange" id="vhalf"></b></div>
+<div class="row"><span><i class="swatch navy"></i>恒等传输</span><b class="navy">1</b></div>
+<div class="row"><span><i class="swatch green"></i>独立端点的直线插值</span><b class="green">0.5</b></div>
+</div>
+</div>
+</div>
+<div class="note"><p>当前最优桥的端点相关系数 <span class="math">ρ ≈ <strong id="rho"></strong></span>。参考噪声越弱，最优配对的两个端点越接近，整条方差曲线越靠近恒等传输。<span id="near"></span></p></div>
+<details class="detail">
+<summary>方差公式与两种随机性</summary>
+<p>参考过程满足 <span class="math">d<i>X</i><sub>t</sub> = σ d<i>W</i><sub>t</sub></span>，初始分布为标准正态。最优桥的端点记为 <span class="math"><i>A, B</i></span>，相关系数为 <span class="math">ρ</span>。固定端点后，条件均值为两端点的线性插值，条件方差来自布朗桥本身。由全方差公式，</p>
+<div class="formula math"><span>Var(<i>X</i><sub>t</sub>) = Var((1−<i>t</i>)<i>A</i> + <i>tB</i>)</span><span>+ σ²<i>t</i>(1−<i>t</i>).</span></div>
+<p>前一项等于 <span class="math">1 − 2(1−ρ)<i>t</i>(1−<i>t</i>)</span>。最优性给出 <span class="math">σ² = 1/ρ − ρ</span>，取正根并代入得到</p>
+<div class="formula math"><span>ρ = 2 / (√(σ⁴ + 4) + σ²),</span><span>Var(<i>X</i><sub>t</sub>) = 1 + <i>t</i>(1−<i>t</i>)(1−ρ)² / ρ.</span></div>
+<p>图中另两条路径均沿直线运动，不含额外的桥噪声。端点独立时方差为 <span class="math">(1−<i>t</i>)² + <i>t</i>²</span>，端点相等时方差为 <span class="math">1</span>。</p>
+</details>
+</section>
+<section id="masks">
+<h2><span>§10.3</span>并行揭示与位置间的相关性</h2>
+<p class="lead">目标序列只有 <b>00</b> 和 <b>11</b>，各占一半。设两个位置的揭示时钟相互独立，网络能精确给出每个位置的后验。把揭示概率等分为 <i class="math">K</i> 段，同一段内的空位根据段首的上下文独立填入。</p>
+<div class="pair">
+<div class="plot"><svg id="bars" role="img" aria-label="四种输出序列的生成概率"></svg></div>
+<div class="tools">
+<strong id="how">并行采样的分段数 <i class="math">K</i></strong>
+<div class="choices" role="group" aria-labelledby="how">
+<button type="button" data-k="1" aria-pressed="true">1</button>
+<button type="button" data-k="2" aria-pressed="false">2</button>
+<button type="button" data-k="4" aria-pressed="false">4</button>
+<button type="button" data-k="8" aria-pressed="false">8</button>
+<button type="button" data-k="16" aria-pressed="false">16</button>
+<button type="button" data-k="32" aria-pressed="false">32</button>
+<button type="button" data-k="0" aria-pressed="false" class="wide">逐位揭示，每次更新上下文</button>
+</div>
+<div class="row"><span>错配率 <span class="math">P(01) + P(10)</span></span><output id="err" aria-live="polite"></output></div>
+<div class="low" id="method"></div>
+</div>
+</div>
+<div class="note"><p id="story"></p></div>
+<details class="detail">
+<summary>从同段概率到错配率</summary>
+<p>每个时钟落在第 <i>k</i> 段的概率记为 <span class="math">Δ<sub>k</sub></span>。两个时钟落入同一段的概率是各段概率平方之和。同段时两位都只看到空白上下文，独立填值有一半概率错配。不同段时，第二个揭示的位置已知第一个值，必定与它相同。</p>
+<div class="formula math"><span>P(错配) = ½ ∑<sub>k</sub> Δ<sub>k</sub>².</span></div>
+<p>等分揭示概率时，<span class="math">Δ<sub>k</sub> = 1/<i>K</i></span>，由对称性有</p>
+<div class="formula math"><span>P(01) = P(10) = 1/(4<i>K</i>),</span><span>P(00) = P(11) = ½ − 1/(4<i>K</i>).</span></div>
+<p>若揭示概率随时间非线性变化，等长时间段通常对应不同的 <span class="math">Δ<sub>k</sub></span>。以上概率针对这组两位序列和指定的独立填值规则。</p>
+</details>
+</section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const slider=byId('sigma'), chart=byId('variance'), bars=byId('bars');
+const teal='#00766f', warm='#aa4b19', blue='#204e7c', gray='#d9e3e9';
+const choices=[...document.querySelectorAll('[data-k]')];
+let K=1;
+function node(svg,tag,attrs,label){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const key in attrs) el.setAttribute(key,attrs[key]);
+  if(label!==undefined)el.textContent=label;
+  svg.appendChild(el);
+}
+function text(svg,x,y,label,anchor='middle',cls=''){
+  node(svg,'text',{x,y,'text-anchor':anchor,'class':cls},label);
+}
+function line(svg,x1,y1,x2,y2,color=gray,dash='',weight=1){
+  node(svg,'line',{x1,y1,x2,y2,stroke:color,'stroke-width':weight,'stroke-dasharray':dash||'none'});
+}
+function frame(svg){
+  let w=Math.max(svg.clientWidth,225),h=svg.clientHeight;
+  svg.setAttribute('viewBox',[0,0,w,h].join(' '));
+  svg.replaceChildren();
+  return {w,h};
+}
+function drawBridge(){
+  const {w,h}=frame(chart),a=36,b=w-11,d=h-34;
+  const x=t=>a+(b-a)*t,y=v=>d-(d-37)*(v-.34)/1.36;
+  const sig=Number(slider.value),rho=2/(Math.sqrt(sig**4+4)+sig**2),k=(1-rho)**2/rho;
+  byId('sd').textContent=sig.toFixed(2);
+  byId('rho').textContent=rho.toFixed(4);
+  byId('vhalf').textContent=k<0.001?'≈ 1':(1+k/4).toFixed(4);
+  byId('near').textContent=k<.06?'两条曲线在当前尺度下接近重合。':'';
+  text(chart,0,17,'边缘方差','start','dark');
+  text(chart,w-4,17,'生成时间 t →','end');
+  for(let v of [.5,.75,1,1.25,1.5]){
+    line(chart,a,y(v),b,y(v));
+    if((v*2)%1===0)text(chart,a-8,y(v)+5,v.toFixed(1),'end');
+  }
+  for(let t of [0,.25,.5,.75,1]){
+    line(chart,x(t),30,x(t),d,t===.5?'#9fb2c1':gray,t===.5?'4 3':'');
+    text(chart,x(t),h-9,String(t));
+  }
+  line(chart,a,d,b,d);
+  const curves=[[t=>t*t+(1-t)**2,teal,'7 4'],[t=>1+k*t*(1-t),warm,'none'],[t=>1,blue,'2 4']];
+  for(let [fn,c,dash] of curves){
+    let points=[];
+    for(let n=0;n<=180;n++)points.push(x(n/180)+','+y(fn(n/180)));
+    node(chart,'polyline',{points:points.join(' '),stroke:c,'stroke-width':2.8,fill:'none','stroke-dasharray':dash});
+    node(chart,'circle',{cx:x(.5),cy:y(fn(.5)),r:c===warm?5.4:3.7,fill:c});
+  }
+}
+function pct(v){return Number((v*100).toFixed(2))+'%'}
+function drawMasks(){
+  const {w,h}=frame(bars),a=39,b=w-3,d=h-32,unit=(b-a)/4;
+  const y=v=>d-v*2*(d-54);
+  const err=K===0?0:1/(2*K);
+  text(bars,0,17,'输出概率','start','dark');
+  text(bars,w-3,17,'序列','end');
+  for(let v of [0,.25,.5]){
+    line(bars,a,y(v),b,y(v));
+    text(bars,a-6,y(v)+5,pct(v),'end');
+  }
+  for(let i=0;i<4;i++){
+    const bad=(i===1||i===2), p=(bad?err:1-err)/2;
+    const x=a+unit*(i+.5),r=Math.min(34,unit*.3);
+    node(bars,'rect',{x:x-r,y:y(p),width:2*r,height:d-y(p),rx:Math.min(3,(d-y(p))/2),fill:bad?warm:teal});
+    let val=pct(p);
+    if(unit<60&&val.length>5)val=Number((p*100).toFixed(1))+'%';
+    text(bars,x,y(p)-9,val,'middle',bad?'bad':'dark');
+    text(bars,x,h-9,['00','01','10','11'][i],'middle',bad?'bad':'dark');
+  }
+  byId('err').textContent=pct(err);
+  byId('method').textContent=K?'两位在同一段内揭示的概率为 '+pct(1/K)+'。':'只保留 00 和 11，概率各为 50%。';
+  byId('story').textContent=K===0?'先揭示哪一位都可以。第一位一旦揭示，另一位的后验就集中在相同的值上。':K===1?'两个位置都在空白上下文中独立抽样，得到四个等概率的结果。每个位置的预测都正确，联合分布却出现了一半不可能的序列。':'分成 '+K+' 段后，只有落在同一段的两个位置才可能错配。此时它们仍然独立填值，条件错配率为 50%，总体错配率降为 '+pct(err)+'。';
+}
+slider.addEventListener('input',drawBridge);
+choices.forEach(btn=>btn.addEventListener('click',()=>{
+  K=Number(btn.dataset.k);
+  choices.forEach(el=>el.setAttribute('aria-pressed',String(el===btn)));
+  drawMasks();
+}));
+function draw(){drawBridge();drawMasks()}
+window.addEventListener('resize',draw);
+window.addEventListener('beforeprint',draw);
+window.addEventListener('afterprint',draw);
+draw();
+</script>
+</body>
+</html>

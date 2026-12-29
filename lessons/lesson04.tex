@@ -1,0 +1,240 @@
+% 手稿 Batch_02，第 4 页下部至第 9 页上部。
+\lesson{连续时间扩散与概率流}
+
+DDPM 通常先估计反向均值，再加入随机扰动。直接省去扰动会使样本过于集中。要用同一个网络做确定性采样，还需调整沿得分方向的位移。下面从概率守恒出发，说明在连续时间下，这部分位移为什么应当减半。
+
+\subsection{离散加噪链的连续极限}
+
+令 $t\in[0,1]$ 沿加噪方向递增，$p_t$ 表示 $X_t$ 的边缘密度。前向扩散可用一类随机微分方程（Stochastic Differential Equation，SDE）统一描述\cite{song2021sde}，
+\begin{equation}
+ \mathrm dX_t=f(X_t,t)\dd t+g(t)\dd W_t .
+ \label{eq:forward-diff}
+\end{equation}
+$f$ 为漂移，$g$ 为扩散系数，$W_t$ 为标准布朗运动。这里考虑各向同性、强度仅随时间改变的噪声。在长度为 $h$ 的小区间内，$W_{t+h}-W_t$ 服从 $\N(0,h\I)$，互不重叠的时间区间上的增量相互独立。因此式~\eqref{eq:forward-diff} 的 Euler--Maruyama 离散格式为
+\[
+ x_{t+h}=x_t+\underbrace{f(x_t,t)h}_{\text{平均位移}}
+               +\underbrace{g(t)\sqrt h\,\eta}_{\text{随机扰动}},
+ \qquad \eta\sim\N(0,\I).
+\]
+平均位移与步长 $h$ 成正比，随机扰动的标准差则与 $\sqrt h$ 成正比。因此，把离散加噪链写成上述形式时，单步新增的噪声方差应与步长成正比。
+
+\textbf{方差保持型扩散}（Variance Preserving SDE，VP-SDE）源于 DDPM。把单位时间等分成 $K$ 段，取 $h=1/K$，$t_k=kh$。设 $\beta(t)>0$ 为单位时间内新增的噪声方差，令 $\beta_k=\beta(t_{k-1})h$。在 $t=t_{k-1}$ 处展开平方根，得
+\begin{align*}
+ x_{t+h}-x_t
+ &=\bigl(\sqrt{1-\beta(t)h}-1\bigr)x_t+\sqrt{\beta(t)h}\,\eta_k\\
+ &=-\tfrac12\beta(t)x_th+\sqrt{\beta(t)}\,(W_{t+h}-W_t)+O(h^2).
+\end{align*}
+与上面的离散格式比较，连续极限为
+\begin{equation}
+ \mathrm dX_t=-\tfrac12\beta(t)X_t\dd t+\sqrt{\beta(t)}\dd W_t .
+ \label{eq:vp-sde}
+\end{equation}
+为求累计保留率 $\bar\alpha_k$ 的极限，先对连乘积取对数。设 $\beta$ 连续有界，当 $h\to0$、$t_k\to t$ 时有
+\[
+ \log\bar\alpha_k
+ =\sum_{j=1}^k\log(1-\beta_j)
+ =-\sum_{j=1}^k\beta(t_{j-1})h+O(kh^2)
+ \longrightarrow-\int_0^t\beta(s)\dd s .
+\]
+由于 $kh^2=t_kh\to0$，各步的展开误差之和也趋于零。将极限代入式~\eqref{eq:forward-k}，得到
+\begin{equation}
+ X_t\mid X_0=x_0\sim\N\!\left(a(t)x_0,b(t)^2\I\right),\qquad
+ a(t)=e^{-\frac12\int_0^t\beta(s)\dd s},\quad b(t)^2=1-a(t)^2 .
+ \label{eq:vp-kernel}
+\end{equation}
+若数据的协方差为 $\I$，则 $\Cov(X_t)=(a^2+b^2)\I=\I$。信号逐渐衰减，损失的方差由噪声补足，因而称为方差保持型扩散。
+
+\textbf{方差增长型扩散}（Variance Exploding SDE，VE-SDE）对应第三讲中将不同强度的噪声直接叠加到数据上的做法。设 $b(0)=0$，$b^2$ 平滑递增。从噪声水平 $b(t)$ 过渡到 $b(t+h)$，只需再加一份独立噪声，
+\[
+ x_{t+h}=x_t+\sqrt{b(t+h)^2-b(t)^2}\,\eta,\qquad
+ b(t+h)^2-b(t)^2=(b^2)'(t)h+o(h).
+\]
+这条链没有衰减项。由增量方差读出扩散系数，即得
+\begin{equation}
+ \mathrm dX_t=\sqrt{\frac{\mathrm d\,b(t)^2}{\mathrm dt}}\dd W_t,\qquad
+ X_t\mid X_0=x_0\sim\N(x_0,b(t)^2\I).
+ \label{eq:ve-sde}
+\end{equation}
+
+\begin{table}[!htb]
+\centering
+\caption{两种扩散的信号系数、噪声方差与常用的生成初值。记 $B(t)=\int_0^t\beta(s)\dd s$。}
+\label{tab:vp-ve-sde}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+过程 & 信号系数 $a(t)$ & 累计噪声方差 $b(t)^2$ & 终端分布的近似\\
+\midrule
+VP-SDE & $e^{-B(t)/2}$ & $1-e^{-B(t)}$ & $\N(0,\I)$\\
+VE-SDE & $1$ & $\int_0^t g(s)^2\dd s$ & $\N(0,b(1)^2\I)$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+给定 $x_0$，两种扩散在任一时刻都可写成 $x_t=a(t)x_0+b(t)\epsilon$。VP 逐步减弱信号，VE 则不断增大噪声。当信号 $a(1)x_0$ 相对于噪声 $b(1)\epsilon$ 已足够弱时，可用表中的高斯分布近似终端分布。
+
+\subsection{概率通量与概率流常微分方程}
+
+在一维空间中，记 $J_t(x)$ 为单位时间内从左向右穿过 $x$ 的净概率，称为概率通量。区间 $[a,b]$ 内概率的变化率等于左端的通量减去右端的通量，
+\[
+ \frac{\mathrm d}{\mathrm dt}\int_a^b p_t(x)\dd x
+ =J_t(a)-J_t(b)=-\int_a^b\partial_xJ_t(x)\dd x .
+\]
+由于区间任意，$\partial_t p_t=-\partial_xJ_t$。在多维空间中，各方向的净流出率相加便是散度。若粒子沿常微分方程（Ordinary Differential Equation，ODE）$\dot x_t=w_t(x_t)$ 运动，通量就是密度与速度的乘积，由此得到\textbf{连续性方程}（continuity equation）
+\begin{equation}
+ \partial_t p_t=-\nabla\cdot J_t,\qquad J_t=p_tw_t .
+ \label{eq:continuity}
+\end{equation}
+
+对于随机扩散，漂移产生通量 $fp_t$，随机扰动也会产生通量。在一维情形下，单看随机扰动，每个粒子向左、向右移动的概率相等。但分界点两侧的粒子数不同，从密度高的一侧越过分界点的粒子更多，因而概率净流向密度较低的一侧。
+
+\begin{proposition}[Fokker--Planck 方程]
+设过程~\eqref{eq:forward-diff} 的系数与密度足够光滑，其密度满足
+\begin{equation}
+ \partial_t p_t=-\nabla\cdot(fp_t)+\tfrac12g(t)^2\Delta p_t,
+ \qquad J_t=fp_t-\tfrac12g(t)^2\nabla p_t .
+ \label{eq:fp}
+\end{equation}
+\end{proposition}
+\begin{proof}
+在一维情形，取光滑函数 $\varphi$，令它在某个有限区间以外为零。用伊藤公式~\eqref{eq:ito} 对 $\varphi(X_t)$ 求微分并取期望，布朗增量项的均值为零，故
+\begin{align*}
+ \int\varphi\,\partial_t p_t\dd x
+ &=\frac{\mathrm d}{\mathrm dt}\E[\varphi(X_t)]
+ =\int\bigl(f\varphi'+\tfrac12g^2\varphi''\bigr)p_t\dd x\\
+ &=\int\varphi\bigl[-\partial_x(fp_t)+\tfrac12g^2\partial_x^2p_t\bigr]\dd x .
+\end{align*}
+最后一步对两项分别作一次、两次分部积分。由于 $\varphi$ 可集中在任意位置，首尾两式中乘在 $\varphi$ 上的量相等。对各个坐标重复这一计算并求和，即得多维形式。
+\end{proof}
+
+要让确定性运动产生与随机扩散相同的密度变化，只需令两者的概率通量相同。由 $p_tw_t=J_t$，将式~\eqref{eq:fp} 中的总通量除以 $p_t$，便得到速度场。
+
+\begin{definition}[概率流常微分方程]
+记 $s_t(x)=\nabla_x\log p_t(x)$。在 $p_t(x)>0$ 处，与前向扩散对应的概率流常微分方程（Probability Flow ODE，PF-ODE）为\cite{song2021sde}
+\begin{equation}
+ \frac{\mathrm dx_t}{\mathrm dt}=w_t(x_t),\qquad
+ w_t(x)=\frac{J_t(x)}{p_t(x)}=f(x,t)-\tfrac12g(t)^2s_t(x).
+ \label{eq:pf-ode}
+\end{equation}
+\end{definition}
+
+将 $w_t$ 代回连续性方程，便得到与随机扩散相同的密度方程。当此方程的解唯一时，两种过程从同一分布出发，虽然单条轨迹不同，每个时刻的边缘分布却相同，见图~\ref{fig:reverse-paths}。因此从 $p_1$ 抽取初值，反向积分到 $t=0$，即可得到数据分布。
+
+\subsection{逆时间扩散与预测校正采样}
+
+若保留随机扰动，生成时需要从 $X_t$ 反向采样 $X_{t-h}$。为使时间变量沿生成方向递增，令 $r=1-t$，记 $Y_r=X_{1-r}$。这样，加噪时间 $t$ 减少 $h$ 就对应生成时间 $r$ 增加 $h$。
+
+\begin{theorem}[扩散过程的时间反演]
+对式~\eqref{eq:forward-diff}，假设系数与密度光滑、$g(t)>0$，且过程有唯一解，在所考察的时间区间内密度为正。沿生成方向，反向过程满足\cite{anderson1982,song2021sde}
+\begin{equation}
+ \mathrm dY_r=\big[-f(Y_r,t)+g(t)^2s_t(Y_r)\big]\dd r
+               +g(t)\dd\bar W_r,\qquad t=1-r ,
+ \label{eq:reverse-sde}
+\end{equation}
+其中 $\bar W_r$ 是沿反向时间的标准布朗运动。
+\end{theorem}
+
+反向漂移中的 $g^2s_t$ 可由去噪公式得到。将从 $t-h$ 到 $t$ 的一步前向更新离散化，先按漂移移动到 $U$，再加高斯噪声，
+\[
+ U=X_{t-h}+h f(X_{t-h},t-h),\qquad \widetilde X_t=U+g(t-h)\sqrt h\,\eta .
+\]
+记 $\widetilde X_t$ 的得分为 $s_t^{(h)}$。给定 $\widetilde X_t=x$，由 Tweedie 公式~\eqref{eq:tweedie}，$U$ 的后验均值为 $x+hg(t-h)^2s_t^{(h)}(x)$。再扣除前向漂移造成的平均位移，得
+\begin{align*}
+ \E[X_{t-h}-x\mid \widetilde X_t=x]
+ &=h g(t-h)^2s_t^{(h)}(x)-h\,\E[f(X_{t-h},t-h)\mid \widetilde X_t=x]\\
+ &\simeq h\bigl[g(t)^2s_t(x)-f(x,t)\bigr] .
+\end{align*}
+当 $h\to0$ 时，给定观测 $x$，$X_{t-h}$ 集中于 $x$ 附近，且 $s_t^{(h)}$ 趋于 $s_t$。上式除以 $h$ 即得反向漂移的极限。由式~\eqref{eq:tweedie-cov}，$U$ 的后验协方差为 $hg(t-h)^2\I+O(h^2)$。从 $U$ 还原 $X_{t-h}$ 时，漂移对协方差的影响也是高阶小量，故反向扩散系数仍为 $g(t)$。
+
+对 VP 过程，直接展开第三讲的反向均值~\eqref{eq:score-reverse} 也得到同一漂移。取 $\delta=\beta(t)h$，有
+\[
+ \frac{x+\delta s_t(x)}{\sqrt{1-\delta}}
+   =x+h\,\beta(t)\bigl[\tfrac12x+s_t(x)\bigr]+O(h^2).
+\]
+
+比较两种采样方法，沿生成方向的概率流速度为 $-f+\tfrac12g^2s_t$。反向扩散还会加入随机扰动。为保持相同的概率通量，漂移必须再增加 $\tfrac12g^2s_t$，恰好抵消随机扰动产生的通量，
+\[
+ \tfrac12g^2p_ts_t-\tfrac12g^2\nabla p_t=0.
+\]
+例如当 VP 过程的初始数据服从 $\N(0,\I)$ 时，始终有 $s_t(x)=-x$。概率流速度恒为零，所有样本停在原位。反向扩散则一面把样本拉向原点，一面用随机扰动补足方差。两种运动都保持标准高斯分布。
+
+\begin{figure}[!htb]
+ \centering
+ \includegraphics[width=.96\linewidth]{figures/fig_l4_sde_ode.pdf}
+ \caption{双峰数据的反向生成。横轴沿加噪时间 $t$ 递减，底色表示各时刻的理论密度。左图的轨迹由起点确定，右图从相同起点出发，沿途不断加入新的随机扰动。}
+ \label{fig:reverse-paths}
+\end{figure}
+
+从 $t$ 退到 $s=t-h$ 后，离散误差可能使样本分布偏离 $p_s$。预测校正采样（Predictor--Corrector Sampling，PC）\cite{song2021sde} 先用反向扩散预测 $s$ 时刻的样本，再固定噪声水平，用 $s$ 时刻的得分做若干步朗之万迭代，使样本分布更接近 $p_s$。
+
+\begin{procedure}{从 $t$ 到 $s=t-h$ 的一次预测校正更新}
+\begin{enumerate}
+ \item 用正步长 $h$ 作反向预测，抽取 $\xi\sim\N(0,\I)$，计算
+ \[
+ y=x_t+h\big[-f(x_t,t)+g(t)^2s_\theta(x_t,t)\big]+g(t)\sqrt h\,\xi .
+ \]
+ \item 固定 $s$，重复 $M$ 次朗之万校正。每次独立抽取 $\zeta\sim\N(0,\I)$，用步长 $\lambda>0$ 更新
+ \[
+ y\leftarrow y+\tfrac{\lambda}{2}s_\theta(y,s)+\sqrt{\lambda}\,\zeta .
+ \]
+ \item 令 $x_s=y$，进入下一个时间区间。
+\end{enumerate}
+\end{procedure}
+$M=0$ 时得到纯预测采样。若数据端的得分无定义，可将校正止于最小的正噪声水平，最后用去噪网络重构 $x_0$。
+
+校正时固定了噪声水平 $s$，朗之万迭代的目标分布也固定为 $p_s$。为说明这一点，设得分精确，用 $u$ 表示校正过程的时间，记其密度为 $q_u$。由 Fokker--Planck 方程，
+\[
+ \partial_u q_u=-\tfrac12\nabla\cdot(q_u\nabla\log p_s)+\tfrac12\Delta q_u.
+\]
+代入 $q_u=p_s$，右端为零。因此，若预测后的样本已服从 $p_s$，连续的校正过程会保持这一分布。实际迭代使用有限步长 $\lambda$，步长过大会引入额外偏差，增加校正次数则需要更多次网络求值。
+
+\newpage
+\subsection{隐式扩散模型与确定性跳步}
+
+DDPM 训练时只需给定 $x_0$，在随机选取的时刻 $t$ 构造 $x_t$。只要各时刻的条件分布 $q(x_t\mid x_0)$ 不变，不同时刻的噪声如何关联就不影响训练目标。去噪扩散隐式模型（Denoising Diffusion Implicit Models，DDIM）\cite{song2020ddim} 据此构造了可跨越多个时间步的采样方法。
+
+沿用 VP 过程的系数，取任意 $0\le s<t$。构造 $x_s$ 时，可以沿用 $x_t=a(t)x_0+b(t)\epsilon$ 中的一部分噪声，再补入独立噪声 $\xi\sim\N(0,\I)$，
+\[
+ x_s=a(s)x_0+\sqrt{b(s)^2-\rho^2}\,\epsilon+\rho\,\xi,\qquad 0\le\rho\le b(s).
+\]
+无论怎样选取 $\rho$，两项噪声的协方差之和都是 $b(s)^2\I$，故 $q(x_s\mid x_0)$ 保持不变。生成时，用网络估计 $\hat\epsilon=\epsilon_\theta(x_t,t)$，由此先估计 $x_0$，再更新到 $s$ 时刻，
+\begin{equation}
+ \hat x_0=\frac{x_t-b(t)\hat\epsilon}{a(t)},\qquad
+ x_s=a(s)\hat x_0+\sqrt{b(s)^2-\rho^2}\,\hat\epsilon+\rho\,\xi .
+ \label{eq:ddim-general}
+\end{equation}
+常将随机强度参数化为
+\[
+ \rho=\eta\,\frac{b(s)}{b(t)}\sqrt{1-\frac{a(t)^2}{a(s)^2}},
+ \qquad 0\le\eta\le1 .
+\]
+在原离散网格的相邻两步上，取 $\eta=1$ 有 $\rho^2=\tilde\beta_k$，恢复采用后验方差的 DDPM 更新。取 $\eta=0$ 则得到确定性跳步公式
+\begin{equation}
+ x_s=a(s)\hat x_0+b(s)\hat\epsilon .
+ \label{eq:ddim}
+\end{equation}
+
+\begin{proposition}[确定性 DDIM 与概率流的关系]
+令 $y_t=x_t/a(t)$，以相对噪声幅度 $\ell(t)=b(t)/a(t)$ 为积分变量。式~\eqref{eq:ddim} 恰好是 VP 概率流在此坐标下从 $\ell(t)$ 到 $\ell(s)$ 的一步欧拉离散。
+\end{proposition}
+\begin{proof}
+将 $s_\theta=-\epsilon_\theta/b$ 代入式~\eqref{eq:pf-ode}，得 $\dot x_t=-\beta x_t/2+\beta\epsilon_\theta/(2b)$。由式~\eqref{eq:vp-kernel}，$\dot a=-\beta a/2$、$\dot b=\beta a^2/(2b)$，故
+\begin{align*}
+ \frac{\mathrm d y_t}{\mathrm dt}
+ &=\frac{\dot x_t-(\dot a/a)x_t}{a}=\frac{\beta}{2ab}\epsilon_\theta(x_t,t),\\
+ \frac{\mathrm d\ell}{\mathrm dt}
+ &=\frac{a\dot b-b\dot a}{a^2}=\frac{\beta(a^2+b^2)}{2ab}=\frac{\beta}{2ab}.
+\end{align*}
+两式相除得到 $\mathrm dy_t/\mathrm d\ell=\epsilon_\theta(x_t,t)$。一步内将噪声估计固定在起始值，便有
+\[
+ \frac{x_s}{a(s)}=\frac{x_t}{a(t)}
+       +\left[\frac{b(s)}{a(s)}-\frac{b(t)}{a(t)}\right]\epsilon_\theta(x_t,t).
+\]
+乘回 $a(s)$，整理即得式~\eqref{eq:ddim}。
+\end{proof}
+
+一步欧拉离散的误差与网络的预测误差可以分开考察。对于标准高斯数据，精确概率流使样本静止。此时得分为 $-x_t$，故最优噪声预测为 $\hat\epsilon=b(t)x_t$。代入确定性 DDIM 更新式，得
+\[
+ x_s=\big[a(s)a(t)+b(s)b(t)\big]x_t=\cos(\phi_t-\phi_s)x_t ,
+\]
+这里 $\phi$ 是第二讲的噪声角度。一步更新使样本幅度缩小到原来的 $\cos\Delta\phi$。将同一角度跨度 $\Delta\phi$ 等分为 $N$ 步，幅度保留比例为 $\cos^N(\Delta\phi/N)$，随 $N$ 增大趋于 $1$。这里的收缩完全来自离散误差。

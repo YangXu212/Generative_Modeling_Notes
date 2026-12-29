@@ -1,1730 +1,451 @@
-\documentclass[10.5pt,a4paper]{article}
-
-\usepackage{fontspec}
-\setmainfont{Latin Modern Roman}
-\setsansfont{Inter}
-\setmonofont{Latin Modern Mono}
-
-\usepackage{babel}
-\babelprovide[import, main]{chinese}
-\babelfont[chinese]{rm}[AutoFakeSlant=0.15]{Noto Serif CJK SC}
-\babelfont[chinese]{sf}[AutoFakeSlant=0.15]{Noto Sans CJK SC}
-\babelfont[chinese]{tt}{Noto Sans Mono CJK SC}
-
-\usepackage[protrusion=true, expansion=false]{microtype}
-\usepackage[a4paper, top=26mm, bottom=26mm, left=25mm, right=25mm, headheight=28pt, headsep=8mm, footskip=12mm]{geometry}
-\usepackage{amsmath, amssymb, amsthm, mathtools}
-\usepackage{booktabs, tabularx, array}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\usepackage{xcolor}
-\usepackage{fancyhdr}
-\usepackage{graphicx}
-\usepackage{float}
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+\documentclass[UTF8,scheme=plain,fontset=fandol,11pt,a4paper]{ctexart}
+\usepackage[left=25mm,right=25mm,top=24mm,bottom=24mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs,tabularx,graphicx,float,xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, calc}
+\usetikzlibrary{arrows.meta,calc,positioning}
 \usepackage{hyperref}
 \usepackage{bookmark}
-
-% ==================== Restrained Academic Palette ====================
 \definecolor{ink}{HTML}{111827}
 \definecolor{slate}{HTML}{1E3A5F}
 \definecolor{muted}{HTML}{4B5563}
 \definecolor{rulegray}{HTML}{D1D5DB}
 \definecolor{algobg}{HTML}{F9FAFB}
 
-\hypersetup{
-  unicode=true,
-  colorlinks=true,
-  linkcolor=slate,
-  urlcolor=slate,
-  citecolor=slate,
-  pdftitle={扩散模型与流匹配讲义},
-  pdfsubject={生成式建模讲义},
-  bookmarksnumbered=true,
-  bookmarksopen=true,
-  bookmarksopenlevel=1
-}
-
-% ==================== Typography & Spacing ====================
-\setlength{\parindent}{2em}
-\setlength{\parskip}{4pt plus 1.5pt minus 1pt}
+\colorlet{deep}{slate}
+\definecolor{blue}{HTML}{235477}
+\definecolor{teal}{HTML}{14726F}
+\definecolor{gold}{HTML}{AC562B}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\hypersetup{unicode,pdftitle={扩散模型与流匹配讲义},pdfsubject={生成式建模的概率基础与采样方法},
+ colorlinks=true,linkcolor=deep,citecolor=deep,urlcolor=deep,bookmarksdepth=2,bookmarksnumbered=true}
+\pagestyle{plain}
 \linespread{1.28}
-\setlength{\jot}{4pt}
-\allowdisplaybreaks[2]
-\clubpenalty=4500
-\widowpenalty=4500
+\setlength{\parindent}{2em}
+\setlength{\parskip}{3pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{11pt plus 3pt minus 2pt}
+\setlength{\intextsep}{10pt plus 3pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{2pt}
+\setlength{\arraycolsep}{4pt}
+\AtBeginDocument{\setlength{\abovedisplayskip}{7pt plus 3pt minus 2pt}
+ \setlength{\belowdisplayskip}{7pt plus 3pt minus 2pt}
+ \setlength{\abovedisplayshortskip}{3pt plus 2pt}
+ \setlength{\belowdisplayshortskip}{5pt plus 2pt minus 2pt}}
 \raggedbottom
+\allowdisplaybreaks[1]
+\clubpenalty=6000 \widowpenalty=6000 \displaywidowpenalty=4000
+\renewcommand{\topfraction}{.87}\renewcommand{\bottomfraction}{.75}
+\renewcommand{\textfraction}{.10}\renewcommand{\floatpagefraction}{.70}
+\renewcommand{\figurename}{图}\renewcommand{\tablename}{表}
+\renewcommand{\refname}{参考文献}
+\ctexset{section={format=\raggedright\sffamily\bfseries\fontsize{17}{24}\selectfont\color{ink},
+  name={第~,~讲},number=\arabic{section},aftername=\quad,beforeskip=2pt,afterskip=0pt,afterindent=true},
+ subsection={format=\raggedright\sffamily\bfseries\fontsize{12.5}{18}\selectfont\color{ink},
+   beforeskip=13pt plus 3pt minus 3pt,afterskip=6pt,aftername=\quad,afterindent=true}}
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
 \numberwithin{equation}{section}
-\numberwithin{table}{section}
 \numberwithin{figure}{section}
-
-% ==================== Header & Footer ====================
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\small\color{muted}扩散模型与流匹配讲义}
-\fancyhead[R]{\small\color{muted}\nouppercase{\leftmark}}
-\fancyfoot[C]{\small\color{muted}\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height\headrulewidth\hfill}}
-
-\fancypagestyle{opening}{
-  \fancyhf{}
-  \fancyfoot[C]{\small\color{muted}\thepage}
-  \renewcommand{\headrulewidth}{0pt}
-  \renewcommand{\headrule}{}
-}
-
-% ==================== Section & Lecture Headings ====================
-\makeatletter
-\renewcommand\section{\@startsection{section}{1}{\z@}%
-  {-18pt plus -4pt minus -2pt}%
-  {10pt plus 2pt}%
-  {\normalfont\sffamily\Large\bfseries\color{ink}}}
-\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
-  {-14pt plus -3pt minus -2pt}%
-  {6pt plus 1.5pt}%
-  {\normalfont\sffamily\large\bfseries\color{ink}}}
-\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}%
-  {-10pt plus -2pt minus -1pt}%
-  {4pt plus 1pt}%
-  {\normalfont\sffamily\normalsize\bfseries\color{ink}}}
-\makeatother
-
-\newcommand{\lesson}[1]{%
-  \clearpage
-  \thispagestyle{opening}%
-  \refstepcounter{section}%
-  \addcontentsline{toc}{section}{第~\thesection~讲\texorpdfstring{\quad}{ }#1}%
-  \markboth{第~\thesection~讲\quad #1}{}%
-  \label{sec:lesson\thesection}%
-  \noindent{\sffamily\LARGE\bfseries\color{ink}第~\thesection~讲\quad #1}\par
-  \vspace{6pt}
-  \noindent{\color{ink}\rule{\linewidth}{0.8pt}}\par
-  \vspace{12pt}
-}
-
-% ==================== Theorem Environments ====================
+\numberwithin{table}{section}
+\newcommand{\headruleline}{\nobreak\vspace{2pt}\noindent{\color{slate}\rule{\linewidth}{.65pt}}\par\nobreak\vspace{6pt}}
+\newcommand{\lesson}[1]{\clearpage\section{#1}\label{sec:l\arabic{section}}\label{sec:lesson\arabic{section}}\headruleline}
+\newcommand{\fronttitle}[2]{\clearpage\phantomsection\pdfbookmark[1]{#1}{nav#2}\label{sec:#2}%
+  \noindent{\sffamily\bfseries\fontsize{17}{24}\selectfont\color{ink}#1\par}\headruleline}
 \newtheoremstyle{lecplain}
-  {7pt}{7pt}{\normalfont}{0pt}{\sffamily\bfseries\color{slate}}{。}{0.5em}
+  {7pt}{7pt}{\normalfont}{0pt}{\sffamily\bfseries\color{slate}}{}{.9em}
   {\thmname{#1}\thmnumber{ #2}\thmnote{（#3）}}
 \newtheoremstyle{lecdef}
-  {7pt}{7pt}{\normalfont}{0pt}{\sffamily\bfseries\color{ink}}{。}{0.5em}
+  {7pt}{7pt}{\normalfont}{0pt}{\sffamily\bfseries\color{ink}}{}{.9em}
   {\thmname{#1}\thmnumber{ #2}\thmnote{（#3）}}
 \newtheoremstyle{lecrem}
-  {6pt}{6pt}{\normalfont}{0pt}{\sffamily\bfseries\color{muted}}{。}{0.5em}
+  {6pt}{6pt}{\normalfont}{0pt}{\sffamily\bfseries\color{muted}}{}{.9em}
   {\thmname{#1}\thmnumber{ #2}\thmnote{（#3）}}
 
 \theoremstyle{lecplain}
 \newtheorem{theorem}{定理}[section]
 \newtheorem{proposition}[theorem]{命题}
+\newtheorem{corollary}[theorem]{推论}
 \newtheorem{lemma}[theorem]{引理}
 \theoremstyle{lecdef}
 \newtheorem{definition}[theorem]{定义}
 \newtheorem{example}[theorem]{例}
 \theoremstyle{lecrem}
 \newtheorem{remark}[theorem]{注}
-\renewcommand{\proofname}{\sffamily\bfseries\color{ink}证明}
-
-% ==================== Clean Algorithm Block ====================
-\newcommand{\algobox}[2]{%
-  \par\vspace{7pt}\noindent%
-  \begin{minipage}{\linewidth}%
-    \noindent{\color{ink}\rule{\linewidth}{0.8pt}}\par
-    \vspace{3pt}%
-    \noindent{\sffamily\bfseries\color{ink}#1}\par
-    \vspace{2pt}\noindent{\color{rulegray}\rule{\linewidth}{0.5pt}}\par
-    \vspace{3pt}#2\par
-    \vspace{2pt}\noindent{\color{ink}\rule{\linewidth}{0.8pt}}%
-  \end{minipage}\par\vspace{7pt}%
-}
-
-% ==================== Math Operators ====================
-\DeclareMathOperator{\E}{\mathbb{E}}
-\DeclareMathOperator{\Var}{\mathrm{Var}}
-\DeclareMathOperator{\tr}{\mathrm{tr}}
+\renewenvironment{proof}[1][证明]{\par\pushQED{\qed}\normalfont
+  \topsep=4pt plus 2pt\trivlist\item[\hskip\labelsep\normalfont\sffamily\bfseries #1\quad]\ignorespaces}
+ {\popQED\endtrivlist}
+\renewcommand{\qedsymbol}{{\setlength{\fboxsep}{0pt}\fbox{\rule{0pt}{.62em}\rule{.62em}{0pt}}}}
+\newcounter{proc}[section]
+\renewcommand{\theproc}{\arabic{section}.\arabic{proc}}
+\newenvironment{procedure}[1]{\par\addvspace{9pt}\noindent
+ \begin{minipage}{\linewidth}\refstepcounter{proc}
+ {\color{slate}\hrule height .75pt}\vspace{5pt}
+ \noindent{\sffamily\bfseries\color{slate}算法~\theproc\quad #1}\par\vspace{4pt}
+ {\color{rulegray}\hrule height .5pt}\vspace{3pt}
+ \setlength{\parskip}{2pt}\setlength{\parindent}{0pt}\setlength{\topsep}{2pt}\ignorespaces}
+ {\par\vspace{4pt}{\color{slate}\hrule height .75pt}\end{minipage}\par\addvspace{9pt}}
+\newcommand{\algobox}[2]{\begin{procedure}{#1}#2\end{procedure}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathcal N}
+\newcommand{\I}{\mathbf I}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\eps}{\epsilon}
+\newcommand{\pdata}{p_{\mathrm{data}}}
+\DeclareMathOperator{\E}{\mathbb E}
 \DeclareMathOperator{\KL}{D_{\mathrm{KL}}}
-\DeclareMathOperator{\SNR}{\mathrm{SNR}}
-\DeclareMathOperator{\sg}{\mathrm{sg}}
-\DeclareMathOperator{\logit}{\mathrm{logit}}
-\DeclareMathOperator{\std}{\mathrm{std}}
-\newcommand{\R}{\mathbb{R}}
-\newcommand{\N}{\mathcal{N}}
-\newcommand{\dd}{\,\mathrm{d}}
-\newcommand{\I}{\mathbf{I}}
-
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\Div}{div}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\sg}{sg}
+\DeclareMathOperator{\std}{std}
+\DeclareMathOperator{\SNR}{SNR}
+\DeclareMathOperator{\logit}{logit}
+\makeatletter
+\long\def\@makecaption#1#2{\vskip\abovecaptionskip
+ \begingroup\small\setlength{\parindent}{0pt}
+ \sbox\@tempboxa{{\sffamily\bfseries #1}\quad #2}
+ \ifdim\wd\@tempboxa>\hsize {\sffamily\bfseries #1}\quad #2\par
+ \else\hb@xt@\hsize{\hfil\box\@tempboxa\hfil}\fi
+ \endgroup\vskip\belowcaptionskip}
+\makeatother
+\newcommand{\entry}[3]{\noindent\hyperref[sec:#1]{\makebox[5em][l]{\sffamily\color{muted}#2}{\sffamily\bfseries #3}}%
+ \nobreak\hspace{1em}\leaders\hbox to .7em{\hss{\color{rulegray}\scriptsize.}\hss}\hfill
+ \nobreak\hspace{.7em}\pageref{sec:#1}\par}
+\newcommand{\guideentry}[3]{\entry{l#1}{第~#1~讲}{\nameref*{sec:l#1}}%
+ {\small\hspace*{5.55em}\color{muted}#2\quad $\cdot$\quad #3\par}\addvspace{10pt}}
 \begin{document}
-\pagenumbering{Alph}
+\pdfbookmark[1]{封面}{cover}\thispagestyle{empty}
+\vspace*{.32\textheight}
+\begin{center}
+ {\fontsize{28}{38}\selectfont\bfseries\color{ink}扩散模型与流匹配讲义}
+\end{center}
 
-% ==================== Page 1: Title Page ====================
-\begin{titlepage}
-  \pdfbookmark[1]{封面}{cover}
-  \centering
-  \vspace*{58mm}
-  {\color{ink}\rule{0.72\linewidth}{0.9pt}}\par
-  \vspace{16pt}
-  {\sffamily\fontsize{28}{38}\selectfont\bfseries\color{ink}扩散模型与流匹配讲义}\par
-  \vspace{12pt}
-  {\sffamily\large\color{muted}从离散去噪扩散、得分匹配到流匹配与单步生成}\par
-  \vspace{16pt}
-  {\color{ink}\rule{0.72\linewidth}{0.9pt}}\par
-  \vfill
-  {\small\color{muted}生成式建模专题讲义}\par
-  \vspace{12mm}
-\end{titlepage}
+\fronttitle{目录}{contents}
+\begingroup
+\setlength{\parindent}{0pt}\setlength{\parskip}{1pt}
+\entry{symbols}{}{符号表}
+\medskip
+\entry{prep}{}{预备知识}
+{\small\hspace*{5.55em}\color{muted}线性代数与微积分\quad $\cdot$\quad 概率统计与信息论\quad $\cdot$\quad 微分方程与随机过程\par}
+\medskip
+\guideentry{1}{前向加噪的闭式解}{反向条件后验与高斯混合}
+\guideentry{2}{变分下界与损失权重}{数据、噪声和速度预测}
+\guideentry{3}{显式、隐式与去噪得分匹配}{Tweedie 公式与朗之万采样}
+\guideentry{4}{随机微分方程与概率流}{逆时间扩散与确定性跳步}
+\guideentry{5}{连续性方程与边缘速度}{条件路径与回归目标}
+\guideentry{6}{高斯路径与预测量换算}{最优传输、轨迹整流与条件先验}
+\guideentry{7}{条件注入与掩码补全}{无分类器引导与多条件控制}
+\guideentry{8}{数值积分与时间调度}{平均速度与漂移模型}
+\guideentry{9}{布朗桥与配对数据}{路径相对熵、薛定谔势与迭代比例拟合}
+\guideentry{10}{连续时间马尔可夫链}{掩码路径、后验分类与表征对齐}
+\guideentry{11}{前十讲要点回顾}{常见采样公式对照}
+\entry{refs}{}{参考文献}
+\endgroup
 
-% ==================== Page 2: Table of Contents ====================
-\pagenumbering{roman}
-\setcounter{page}{1}
-\thispagestyle{opening}
-\setcounter{tocdepth}{2}
-\renewcommand{\contentsname}{\sffamily\Large\bfseries\color{ink}目\quad 录}
-\pdfbookmark[1]{目录}{toc}
-\tableofcontents
+\fronttitle{符号表}{symbols}
+\noindent 向量均按列书写。大写字母 $X$ 通常表示随机变量，小写字母 $x$ 表示它的取值或采样过程中的样本。$p(x)$ 表示连续变量的概率密度或离散变量的概率。
+\par\medskip
+\noindent\begingroup\renewcommand{\arraystretch}{1.43}%
+\begin{tabularx}{\linewidth}{@{}p{.28\linewidth}X@{}}
+\toprule
+\multicolumn{2}{@{}l}{\sffamily\bfseries 概率与微分}\\\midrule
+$\R^d,\ \I,\ x^\top y$ & $d$ 维欧氏空间、单位矩阵、内积。$\|x\|^2=x^\top x$。\\
+$\N(m,\Sigma),\ \delta_y$ & 均值为 $m$、协方差为 $\Sigma$ 的高斯分布，以及取值恒为 $y$ 的分布。\\
+$\E,\ \Var,\ \Cov$ & 期望、方差、协方差。竖线后的量为已知条件。\\
+$\KL(P\|Q)$ & 相对熵（Kullback--Leibler Divergence，KL 散度）。对数取自然底。\\
+$\nabla f,\ Dv,\ \nabla\cdot v$ & 梯度、雅可比矩阵、散度（雅可比矩阵对角元之和）。\\
+$W_t,\ \Delta$ & 标准布朗运动、拉普拉斯算子。$\Delta t$ 单独表示时间增量。\\
+\midrule
+\multicolumn{2}{@{}l}{\sffamily\bfseries 扩散过程\quad 第一至四讲}\\\midrule
+$x_0,\ x_k,\ x_{0:K}$ & 干净数据、第 $k$ 步的带噪样本、包括两个端点的整条链。\\
+$\pdata,\ q,\ p_\theta$ & 数据分布、预先指定的前向过程、参数为 $\theta$ 的生成模型。\\
+$\beta_k,\ \alpha_k,\ \bar\alpha_k$ & 单步噪声方差，$\alpha_k=1-\beta_k$，$\bar\alpha_k=\prod_{j=1}^k\alpha_j$。\\
+$a_k,\ b_k$ & $a_k=\sqrt{\bar\alpha_k}$，$b_k=\sqrt{1-\bar\alpha_k}$。\\
+$\eta_k,\ \epsilon,\ \xi_k$ & 前向单步噪声、归一化的累计噪声、反向采样另抽的噪声。\\
+$\tilde\mu_k,\ \tilde\beta_k,\ \rho_k^2$ & 给定 $x_k,x_0$ 的后验均值及各向同性方差、模型的反向方差。\\
+$s_t(x),\ s_\theta(x,t)$ & 时刻 $t$ 的边缘得分 $\nabla_x\log p_t(x)$ 及其网络估计。\\
+\midrule
+\multicolumn{2}{@{}l}{\sffamily\bfseries 概率路径与生成\quad 第五至十讲}\\\midrule
+$z_\tau,\ \alpha_\tau,\ \sigma_\tau$ & 插值状态、目标与噪声的系数。$z_\tau=\alpha_\tau x_0+\sigma_\tau\epsilon$。\\
+$v_\tau,\ u_\tau(z)$ & 由端点给定的路径速度，以及对当前位置取条件平均后的速度。\\
+$c,\ \varnothing$ & 生成所用的辅助条件与空条件。\\
+$y,\ x,\ \pi,\ \mu,\ \nu$ & 桥的起点和终点、端点的联合分布及两个边缘分布。\\
+$R_\tau(i,j),\ m$ & 从状态 $i$ 跳到 $j$ 的瞬时速率（$i\ne j$）、掩码符号。\\
+\bottomrule
+\end{tabularx}\endgroup
+\par\medskip
+扩散时间 $t$ 从数据走向噪声，生成时通常递减。流匹配时间 $\tau$ 从起始分布走向目标分布，生成时递增。若两者描述同一条反向参数化的路径，$\tau=1-t$，速度也须同时变号。
+
+\input{lessons/preliminaries}
+\input{lessons/lesson01}
+\input{lessons/lesson02}
+\input{lessons/lesson03}
+\input{lessons/lesson04}
+\input{lessons/lesson05}
+\input{lessons/lesson06}
+\input{lessons/lesson07}
+\input{lessons/lesson08}
+\input{lessons/lesson09}
+\input{lessons/lesson10}
+\input{lessons/lesson11}
 \clearpage
-
-% ==================== Page 3: Notation & Time Conventions ====================
-\thispagestyle{opening}
-\pdfbookmark[1]{符号表与时间约定}{notation}
-\noindent{\sffamily\Large\bfseries\color{ink}符号表与时间约定}\par
-\vspace{5pt}
-\noindent{\color{ink}\rule{\linewidth}{0.8pt}}\par
-\vspace{8pt}
-
-扩散模型与流匹配在原始文献中采用相反的时间轴方向。为保持与两类文献记号一致，本讲义在第一至四讲采用扩散视角的时间约定，在第五至八讲切换为流匹配视角的时间约定，并在跨讲公式衔接处注明对应关系。
-
-\vspace{10pt}
-\noindent{\sffamily\normalsize\bfseries\color{slate}一、时间轴与端点约定}\par
-\vspace{4pt}
-{\renewcommand{\arraystretch}{1.42}\setlength{\tabcolsep}{8pt}\noindent
-\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule
-\textbf{约定项} & \textbf{扩散视角（第一至四讲）} & \textbf{流匹配视角（第五至八讲）} \\
-\midrule
-数据端点 & $x_0 \sim q(x_0)$（$t = 0$） & $x_1 \sim p_1(x_1)$（$t = 1$） \\
-先验端点 & $x_T \sim \N(0, \I)$（$t = T$ 或 $1$） & $x_0 \sim p_0(x_0)$（$t = 0$，如 $\N(0,\I)$ 或 $\N(y,\sigma_0^2\I)$） \\
-采样方向 & 逆时间：$t = T \to 0$（或 $1 \to 0$） & 正时间：$t = 0 \to 1$ \\
-参数化目标 & $\epsilon_\theta,\, \hat{x}_\theta,\, v_\theta,\, s_\theta$ & 边缘速度场 $v_\theta(x_t, t)$、区间平均速度 $u_\theta(z_t, r, t)$ \\
-\bottomrule
-\end{tabularx}}
-
-\vspace{14pt}
-\noindent{\sffamily\normalsize\bfseries\color{slate}二、核心数学符号}\par
-\vspace{4pt}
-{\renewcommand{\arraystretch}{1.38}\setlength{\tabcolsep}{8pt}\noindent
-\begin{tabularx}{\linewidth}{@{}l Y@{}}
-\toprule
-\textbf{符号} & \textbf{含义} \\
-\midrule
-\multicolumn{2}{@{}l}{\footnotesize\sffamily\color{muted}离散扩散与变分推理（第一至二讲）} \\
-$q(x_0),\, p_{\mathrm{data}},\, p_1$ & 真实数据分布；$p_\theta$ 表示参数化生成分布 \\
-$\beta_t,\, \alpha_t,\, \bar{\alpha}_t$ & 离散扩散噪声调度，满足 $\alpha_t = 1 - \beta_t$ 与 $\bar{\alpha}_t = \prod_{s=1}^{t} \alpha_s$ \\
-$\tilde{\mu}_t(x_t, x_0),\, \tilde{\beta}_t$ & 前向过程的精确反向条件后验 $q(x_{t-1}\mid x_t, x_0)$ 的均值与方差 \\
-$\mathrm{SNR}(t),\, \lambda_t$ & 信噪比 $\bar{\alpha}_t/(1-\bar{\alpha}_t)$ 及其对数 $\log\mathrm{SNR}(t)$ \\
-\addlinespace[5pt]
-\multicolumn{2}{@{}l}{\footnotesize\sffamily\color{muted}得分匹配与随机微分方程（第三至四讲）} \\
-$s(x),\, s_\theta(x, t)$ & 斯坦得分函数（Stein Score）$\nabla_x \log p(x)$ 及其参数化估计 \\
-$w_t,\, \bar{w}_t$ & 正向与逆向标准布朗运动（维纳过程），满足 $\mathrm{d}w_t \sim \N(0, \mathrm{d}t\,\I)$ \\
-$f(x, t),\, g(t)$ & 随机微分方程的漂移系数（Drift）与扩散系数（Diffusion） \\
-\addlinespace[5pt]
-\multicolumn{2}{@{}l}{\footnotesize\sffamily\color{muted}流匹配、条件引导与单步生成（第五至八讲）} \\
-$\psi_t,\, u_t(x),\, u_t(x\mid z)$ & 连续归一化流的流映射、边缘速度场与给定条件变量 $z$ 的条件速度场 \\
-$\alpha_t,\, \sigma_t$ & 广义线性高斯路径 $x_t = \alpha_t x_1 + \sigma_t x_0$ 中的信号系数与噪声系数 \\
-$\pi(x_0, x_1)$ & 端点联合耦合分布，其边缘分布分别为 $p_0$ 与 $p_1$ \\
-$c,\, \varnothing,\, w$ & 条件输入、空条件占位符与无分类器引导（CFG）强度 \\
-$\sg(\cdot),\, V_{p,q}(x)$ & 停止梯度算子（Stop-Gradient）；漂移生成模型中的吸引--排斥总漂移场 \\
-\bottomrule
-\end{tabularx}}
-
-% ====================================================================
-% LECTURE 1
-% ====================================================================
-\clearpage
-\pagenumbering{arabic}
-\setcounter{page}{1}
-\lesson{DDPM 的前向过程与反向条件后验}
-
-\subsection{生成建模目标与双向马尔可夫链}
-
-生成式建模的基本任务是：给定来自未知数据分布 $q(x_0)$ 的独立样本，构造并学习一个参数化分布 $p_\theta(x_0)$，使其逼近 $q(x_0)$ 且支持从中采样。对于高维连续数据（如自然图像或语音信号），直接定义兼顾表达能力与归一化可行性的显式密度模型通常较为困难。
-
-受非平衡热力学扩散过程的启发~\cite{sohl2015}，去噪扩散概率模型（DDPM，Ho 等，2020~\cite{ho2020ddpm}）通过构造长度为 $T$ 的双向马尔可夫链来分解建模难度（见图~\ref{fig:ddpm-chain}）：
-\begin{itemize}
-  \setlength{\itemsep}{2pt}
-  \item \textbf{前向过程（扩散过程）} $q(x_{1:T}\mid x_0) = \prod_{t=1}^{T} q(x_t\mid x_{t-1})$：不含可学习参数，按预设方差调度逐步向数据 $x_0$ 注入高斯噪声，直至终端状态 $x_T$ 近似服从标准正态分布 $\N(0, \I)$。
-  \item \textbf{反向过程（生成过程）} $p_\theta(x_{0:T}) = p(x_T)\prod_{t=1}^{T} p_\theta(x_{t-1}\mid x_t)$：从先验 $p(x_T) = \N(0, \I)$ 出发，由神经网络参数化每一步逆向转移核，逐步去噪并还原出数据样本 $x_0$。
-\end{itemize}
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  node distance=1.35cm,
-  state/.style={circle, draw=ink, fill=algobg, thick, minimum size=0.98cm, font=\normalsize},
-  arrowfwd/.style={-{Stealth[length=2.2mm]}, thick, color=ink},
-  arrowrev/.style={-{Stealth[length=2.2mm]}, thick, dashed, color=slate}
-]
-  \node[state] (x0) {$x_0$};
-  \node[state, right=of x0] (x1) {$x_1$};
-  \node[right=0.6cm of x1, font=\large, color=muted] (d1) {$\cdots$};
-  \node[state, right=0.6cm of d1] (xtm) {$x_{t-1}$};
-  \node[state, right=of xtm] (xt) {$x_t$};
-  \node[right=0.6cm of xt, font=\large, color=muted] (d2) {$\cdots$};
-  \node[state, right=0.6cm of d2] (xT) {$x_T$};
-
-  \draw[arrowfwd] (x0.22) to[bend left=18] node[above, font=\footnotesize, color=ink] {$q(x_1\mid x_0)$} (x1.158);
-  \draw[arrowfwd] (xtm.22) to[bend left=18] node[above, font=\footnotesize, color=ink] {$q(x_t\mid x_{t-1})$} (xt.158);
-
-  \draw[arrowrev] (x1.202) to[bend left=18] node[below, font=\footnotesize, color=slate] {$p_\theta(x_0\mid x_1)$} (x0.338);
-  \draw[arrowrev] (xt.202) to[bend left=18] node[below, font=\footnotesize, color=slate] {$p_\theta(x_{t-1}\mid x_t)$} (xtm.338);
-
-  \node[below=0.65cm of x0, font=\footnotesize, color=muted] {数据 $q(x_0)$};
-  \node[below=0.65cm of xT, font=\footnotesize, color=muted] {先验 $\N(0,\I)$};
-\end{tikzpicture}
-\caption{DDPM 的双向马尔可夫链结构：实线表示固定的前向加噪过程 $q$，虚线表示参数化的反向去噪过程 $p_\theta$。}
-\label{fig:ddpm-chain}
-\end{figure}
-
-\subsection{前向加噪过程与任意时刻的闭式边缘分布}
-
-设方差调度序列（Variance Schedule）满足 $0 < \beta_1 < \beta_2 < \cdots < \beta_T < 1$。前向过程的单步高斯转移核定义为
-\begin{equation}
-  q(x_t \mid x_{t-1}) = \N\!\left(x_t;\, \sqrt{1 - \beta_t}\, x_{t-1},\, \beta_t \I\right), \qquad t = 1, \dots, T.
-  \label{eq:ddpm-forward-step}
-\end{equation}
-由重参数化关系，式~\eqref{eq:ddpm-forward-step} 等价于
-\begin{equation}
-  x_t = \sqrt{1 - \beta_t}\, x_{t-1} + \sqrt{\beta_t}\, \epsilon_{t-1}, \qquad \epsilon_{t-1} \sim \N(0, \I),
-  \label{eq:ddpm-forward-reparam}
-\end{equation}
-其中噪声序列 $\{\epsilon_s\}_{s=0}^{T-1}$ 相互独立且独立于 $x_0$。
-
-这里均值缩放因子取 $\sqrt{1 - \beta_t}$ 而非 $1$，目的是保持\textbf{保方差（Variance-Preserving，VP）}性质：若 $\Var(x_{t-1}) = \I$，则 $\Var(x_t) = (1 - \beta_t)\I + \beta_t \I = \I$。因此各时刻状态的方差始终受控，并在 $t \to T$ 时稳定收敛至 $\N(0, \I)$，而不像直接加性噪声那样随步数发散。
-
-记
-\begin{equation}
-  \alpha_t := 1 - \beta_t, \qquad \bar{\alpha}_t := \prod_{s=1}^{t} \alpha_s.
-  \label{eq:alpha-bar}
-\end{equation}
-由于每步转移均为线性高斯变换，前向过程允许从 $x_0$ 直接一步采样任意时刻的 $x_t$，无需顺序迭代 $t$ 步。
-
-\begin{proposition}[任意时刻前向条件分布的闭式解]
-  在前向马尔可夫链~\eqref{eq:ddpm-forward-step} 下，对任意 $t \in \{1, \dots, T\}$，有
-  \begin{equation}
-    q(x_t \mid x_0) = \N\!\left(x_t;\, \sqrt{\bar{\alpha}_t}\, x_0,\, (1 - \bar{\alpha}_t)\I\right),
-    \label{eq:ddpm-marginal}
-  \end{equation}
-  即 $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \epsilon$，其中 $\epsilon \sim \N(0, \I)$。
-\end{proposition}
-
-\begin{proof}
-  将式~\eqref{eq:ddpm-forward-reparam} 沿时间反向递归展开：
-  \begin{align*}
-    x_t &= \sqrt{\alpha_t}\, x_{t-1} + \sqrt{1 - \alpha_t}\, \epsilon_{t-1} \\
-        &= \sqrt{\alpha_t}\!\left(\sqrt{\alpha_{t-1}}\, x_{t-2} + \sqrt{1 - \alpha_{t-1}}\, \epsilon_{t-2}\right) + \sqrt{1 - \alpha_t}\, \epsilon_{t-1} \\
-        &= \sqrt{\alpha_t \alpha_{t-1}}\, x_{t-2} + \sqrt{\alpha_t(1 - \alpha_{t-1})}\, \epsilon_{t-2} + \sqrt{1 - \alpha_t}\, \epsilon_{t-1} \\
-        &= \cdots = \sqrt{\bar{\alpha}_t}\, x_0 + \sum_{k=1}^{t} \sqrt{\left(\prod_{j=k+1}^{t}\alpha_j\right)(1 - \alpha_k)}\, \epsilon_{k-1},
-  \end{align*}
-  其中空积 $\prod_{j=t+1}^{t}\alpha_j$ 记为 $1$。因为 $\{\epsilon_{k-1}\}$ 相互独立且服从标准正态分布，给定 $x_0$ 时 $x_t$ 仍服从高斯分布，条件均值为 $\E[x_t \mid x_0] = \sqrt{\bar{\alpha}_t}\, x_0$。条件协方差为各项方差之和，展开后呈裂项相消结构：
-  \begin{align*}
-    \Var(x_t \mid x_0)
-    &= \Big[(1 - \alpha_t) + \alpha_t(1 - \alpha_{t-1}) + \alpha_t\alpha_{t-1}(1 - \alpha_{t-2}) + \cdots + \alpha_t\cdots\alpha_2(1 - \alpha_1)\Big]\I \\
-    &= \Big[(1 - \alpha_t) + (\alpha_t - \alpha_t\alpha_{t-1}) + (\alpha_t\alpha_{t-1} - \alpha_t\alpha_{t-1}\alpha_{t-2}) + \cdots + (\alpha_t\cdots\alpha_2 - \alpha_t\cdots\alpha_1)\Big]\I \\
-    &= (1 - \bar{\alpha}_t)\I.
-  \end{align*}
-  合并均值与方差即得式~\eqref{eq:ddpm-marginal}。
-\end{proof}
-
-从信号处理视角来看，式~\eqref{eq:ddpm-marginal} 将任意时刻的加噪状态分解为衰减后的干净信号 $\sqrt{\bar{\alpha}_t}\,x_0$ 与各向同性高斯噪声 $\sqrt{1 - \bar{\alpha}_t}\,\epsilon$ 的线性叠加，对应的信噪比定义为 $\mathrm{SNR}(t) := \bar{\alpha}_t / (1 - \bar{\alpha}_t)$。随着 $t$ 由 $0$ 增至 $T$，$\bar{\alpha}_t$ 单调递减至接近 $0$，信号系数 $\sqrt{\bar{\alpha}_t} \to 0$ 而噪声系数 $\sqrt{1 - \bar{\alpha}_t} \to 1$，信噪比逐级降低，数据分布的精细结构被依次抹平，最终 $q(x_T \mid x_0) \approx \N(0, \I)$。常将对数信噪比 $\lambda_t := \log\mathrm{SNR}(t) = \log\frac{\bar{\alpha}_t}{1-\bar{\alpha}_t}$ 作为单调递减的时间坐标；在保方差约束 $\bar{\alpha}_t + (1-\bar{\alpha}_t) = 1$ 下，向量 $(\sqrt{\bar{\alpha}_t}, \sqrt{1-\bar{\alpha}_t})$ 恰好位于单位圆弧上，这一几何结构将在第二讲的角速度参数化中发挥直接作用。
-
-\subsection{反向条件后验 \texorpdfstring{$q(x_{t-1}\mid x_t, x_0)$}{q(x_{t-1} | x_t, x_0)} 的精确推导}
-
-若要从噪声逆向采样，理想的逆转移核为 $q(x_{t-1}\mid x_t) = \frac{q(x_t\mid x_{t-1})q(x_{t-1})}{q(x_t)}$。由于边缘密度 $q(x_{t-1}) = \int q(x_{t-1}\mid x_0)q(x_0)\dd x_0$ 涉及对未知数据分布 $q(x_0)$ 的高维积分，$q(x_{t-1}\mid x_t)$ 无法解析求解。但一旦以干净样本 $x_0$ 为条件，反向后验 $q(x_{t-1}\mid x_t, x_0)$ 便具有闭式高斯形式。
-
-\begin{theorem}[前向过程的反向条件后验]
-  对任意 $t \ge 2$，给定 $x_t$ 与 $x_0$ 时，$x_{t-1}$ 的条件后验为高斯分布：
-  \begin{equation}
-    q(x_{t-1} \mid x_t, x_0) = \N\!\left(x_{t-1};\, \tilde{\mu}_t(x_t, x_0),\, \tilde{\beta}_t \I\right),
-    \label{eq:ddpm-posterior}
-  \end{equation}
-  其中后验方差与后验均值分别为
-  \begin{align}
-    \tilde{\beta}_t &= \frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_t}\,\beta_t, \label{eq:tilde-beta} \\
-    \tilde{\mu}_t(x_t, x_0) &= \frac{\sqrt{\bar{\alpha}_{t-1}}\,\beta_t}{1 - \bar{\alpha}_t}\, x_0 + \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\, x_t. \label{eq:tilde-mu}
-  \end{align}
-\end{theorem}
-
-\begin{proof}
-  由贝叶斯公式及前向马尔可夫性 $q(x_t\mid x_{t-1}, x_0) = q(x_t\mid x_{t-1})$，有
-  \[
-    q(x_{t-1}\mid x_t, x_0) = \frac{q(x_t\mid x_{t-1}, x_0)\, q(x_{t-1}\mid x_0)}{q(x_t\mid x_0)} = \frac{q(x_t\mid x_{t-1})\, q(x_{t-1}\mid x_0)}{q(x_t\mid x_0)}.
-  \]
-  右端三项均为高斯密度。将指数部分合并并按 $x_{t-1}$ 的二次项与一次项归类，所有不含 $x_{t-1}$ 的项记作 $C(x_t, x_0)$：
-  \begin{align*}
-    q(x_{t-1}\mid x_t, x_0)
-    &\propto \exp\!\left\{-\frac{1}{2}\left[\frac{\|x_t - \sqrt{\alpha_t}\,x_{t-1}\|^2}{\beta_t} + \frac{\|x_{t-1} - \sqrt{\bar{\alpha}_{t-1}}\,x_0\|^2}{1 - \bar{\alpha}_{t-1}} - \frac{\|x_t - \sqrt{\bar{\alpha}_t}\,x_0\|^2}{1 - \bar{\alpha}_t}\right]\right\} \\
-    &\propto \exp\!\Bigg\{-\frac{1}{2}\Bigg[\underbrace{\left(\frac{\alpha_t}{\beta_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}\right)}_{A}\|x_{t-1}\|^2 \\
-    &\qquad\qquad\qquad - 2\underbrace{\left(\frac{\sqrt{\alpha_t}}{\beta_t} x_t + \frac{\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}} x_0\right)^{\!\top}}_{B^\top} x_{t-1} + C(x_t, x_0)\Bigg]\Bigg\}.
-  \end{align*}
-  对照标准高斯指数形式 $-\frac{1}{2}\big[\tilde{\beta}_t^{-1}\|x_{t-1}\|^2 - 2\tilde{\beta}_t^{-1}\tilde{\mu}_t^\top x_{t-1} + \text{const}\big]$，可得 $\tilde{\beta}_t = A^{-1}$ 且 $\tilde{\mu}_t = \tilde{\beta}_t B$。
-
-  利用 $\beta_t = 1 - \alpha_t$ 与 $\alpha_t \bar{\alpha}_{t-1} = \bar{\alpha}_t$ 化简 $A$：
-  \[
-    A = \frac{\alpha_t}{\beta_t} + \frac{1}{1 - \bar{\alpha}_{t-1}}
-      = \frac{\alpha_t(1 - \bar{\alpha}_{t-1}) + \beta_t}{\beta_t(1 - \bar{\alpha}_{t-1})}
-      = \frac{\alpha_t - \bar{\alpha}_t + 1 - \alpha_t}{\beta_t(1 - \bar{\alpha}_{t-1})}
-      = \frac{1 - \bar{\alpha}_t}{\beta_t(1 - \bar{\alpha}_{t-1})},
-  \]
-  取倒数即得式~\eqref{eq:tilde-beta}。再计算 $\tilde{\mu}_t = \tilde{\beta}_t B$：
-  \begin{align*}
-    \tilde{\mu}_t(x_t, x_0)
-    &= \frac{(1 - \bar{\alpha}_{t-1})\beta_t}{1 - \bar{\alpha}_t}\left(\frac{\sqrt{\alpha_t}}{\beta_t} x_t + \frac{\sqrt{\bar{\alpha}_{t-1}}}{1 - \bar{\alpha}_{t-1}} x_0\right) \\
-    &= \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\, x_t + \frac{\sqrt{\bar{\alpha}_{t-1}}\,\beta_t}{1 - \bar{\alpha}_t}\, x_0. \qedhere
-  \end{align*}
-\end{proof}
-
-\subsection{条件高斯与无条件逆转移的高斯近似}
-
-需要区分 $q(x_{t-1}\mid x_t, x_0)$ 与 $q(x_{t-1}\mid x_t)$ 的分布形态。虽然前者严格为高斯分布，但在采样时 $x_0$ 未知，真实的无条件逆转移是关于后验 $q(x_0\mid x_t)$ 的连续混合：
-\begin{equation}
-  q(x_{t-1}\mid x_t) = \int q(x_{t-1}\mid x_t, x_0)\, q(x_0\mid x_t)\dd x_0.
-  \label{eq:reverse-mixture}
-\end{equation}
-当数据分布 $q(x_0)$ 呈多峰结构且步长 $\beta_t$ 较大时，$q(x_0\mid x_t)$ 为多峰分布，式~\eqref{eq:reverse-mixture} 一般是非高斯的高斯混合分布。然而，根据 Feller（1949）~\cite{feller1949}关于扩散过程时间反演的结论，当步长 $\beta_t$ 充分小（即总步数 $T$ 充分大）时，高斯前向扩散的逆转移在局部亦趋近于高斯分布，非高斯高阶累积量为更高阶小量。因此，在细时间网格上用单高斯模型 $p_\theta(x_{t-1}\mid x_t) = \N(x_{t-1};\, \mu_\theta(x_t, t),\, \Sigma_\theta(x_t, t))$ 逼近 $q(x_{t-1}\mid x_t)$ 具有理论合理性。
-
-% ====================================================================
-% LECTURE 2
-% ====================================================================
-\lesson{DDPM 的训练目标：变分下界与等价预测形式}
-
-\subsection{变分下界（ELBO）与链分解的裂项相消}
-
-最大似然估计旨在最大化边际对数似然 $\log p_\theta(x_0) = \log \int p_\theta(x_{0:T})\dd x_{1:T}$。因积分不可直接计算，引入固定的前向分布 $q(x_{1:T}\mid x_0)$ 作为变分后验，由对数函数的凹性与 Jensen 不等式得到变分下界（Evidence Lower Bound，ELBO）：
-\begin{align}
-  \log p_\theta(x_0)
-  &= \log \int q(x_{1:T}\mid x_0)\,\frac{p_\theta(x_{0:T})}{q(x_{1:T}\mid x_0)}\dd x_{1:T} \nonumber \\
-  &= \log \E_{q(x_{1:T}\mid x_0)}\!\left[\frac{p_\theta(x_{0:T})}{q(x_{1:T}\mid x_0)}\right]
-   \ge \E_{q(x_{1:T}\mid x_0)}\!\left[\log \frac{p_\theta(x_{0:T})}{q(x_{1:T}\mid x_0)}\right].
-  \label{eq:elbo}
-\end{align}
-等价地，最小化负对数似然的变分上界：
-\begin{equation}
-  -\log p_\theta(x_0) \le \E_{q(x_{1:T}\mid x_0)}\!\left[\log \frac{q(x_{1:T}\mid x_0)}{p_\theta(x_{0:T})}\right] =: L_{\mathrm{VLB}}.
-  \label{eq:lvlb-def}
-\end{equation}
-
-直接展开式~\eqref{eq:lvlb-def} 会出现 $\log\frac{q(x_t\mid x_{t-1})}{p_\theta(x_{t-1}\mid x_t)}$，分子与分母条件方向相反，难以直接计算。借助第一讲的精确条件后验，可将 $L_{\mathrm{VLB}}$ 化为闭式高斯 KL 散度之和。
-
-\begin{theorem}[DDPM 变分上界的 KL 分解]
-  变分上界 $L_{\mathrm{VLB}}$ 可改写为
-  \begin{equation}
-    L_{\mathrm{VLB}} = \E_{q}\!\Bigg[
-      \underbrace{\KL\!\big(q(x_T\mid x_0)\,\|\,p(x_T)\big)}_{L_T\text{（先验匹配项）}}
-      + \sum_{t=2}^{T} \underbrace{\KL\!\big(q(x_{t-1}\mid x_t, x_0)\,\|\,p_\theta(x_{t-1}\mid x_t)\big)}_{L_{t-1}\text{（去噪匹配项）}}
-      \underbrace{- \log p_\theta(x_0\mid x_1)}_{L_0\text{（首步重构项）}}
-    \Bigg].
-    \label{eq:lvlb-decomp}
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  按马尔可夫链展开联合密度，并将 $t = 1$ 项单独分离：
-  \begin{align*}
-    \log \frac{q(x_{1:T}\mid x_0)}{p_\theta(x_{0:T})}
-    &= -\log p(x_T) + \sum_{t=1}^{T} \log \frac{q(x_t\mid x_{t-1})}{p_\theta(x_{t-1}\mid x_t)} \\
-    &= -\log p(x_T) + \sum_{t=2}^{T} \log \frac{q(x_t\mid x_{t-1}, x_0)}{p_\theta(x_{t-1}\mid x_t)} + \log \frac{q(x_1\mid x_0)}{p_\theta(x_0\mid x_1)}.
-  \end{align*}
-  对 $t \ge 2$，由贝叶斯公式代入 $q(x_t\mid x_{t-1}, x_0) = \frac{q(x_{t-1}\mid x_t, x_0)\, q(x_t\mid x_0)}{q(x_{t-1}\mid x_0)}$：
-  \begin{align*}
-    \log \frac{q(x_{1:T}\mid x_0)}{p_\theta(x_{0:T})}
-    &= -\log p(x_T) + \sum_{t=2}^{T} \log \frac{q(x_{t-1}\mid x_t, x_0)}{p_\theta(x_{t-1}\mid x_t)} + \underbrace{\sum_{t=2}^{T} \log \frac{q(x_t\mid x_0)}{q(x_{t-1}\mid x_0)}}_{=\,\log\frac{q(x_T\mid x_0)}{q(x_1\mid x_0)}} + \log \frac{q(x_1\mid x_0)}{p_\theta(x_0\mid x_1)} \\
-    &= \log \frac{q(x_T\mid x_0)}{p(x_T)} + \sum_{t=2}^{T} \log \frac{q(x_{t-1}\mid x_t, x_0)}{p_\theta(x_{t-1}\mid x_t)} - \log p_\theta(x_0\mid x_1).
-  \end{align*}
-  裂项相消产生的 $-\log q(x_1\mid x_0)$ 与 $t=1$ 项中的 $+\log q(x_1\mid x_0)$ 抵消。两边取 $\E_{q(x_{1:T}\mid x_0)}[\cdot]$ 即得式~\eqref{eq:lvlb-decomp}。
-\end{proof}
-
-分解式~\eqref{eq:lvlb-decomp} 中三类项的作用分工明确：$L_T$ 仅依赖固定的前向调度，不含参数 $\theta$，优化时为常数；每个 $L_{t-1}$（$t \ge 2$）是两个高斯分布之间的 KL 散度，具有闭式解且避免了关于 $x_{t-1}$ 的蒙特卡洛方差；$L_0 = -\log p_\theta(x_0\mid x_1)$ 对应最后一步由 $x_1$ 重构 $x_0$（离散图像常以截断离散高斯建模，连续信号通常与 $t \ge 2$ 统一处理）。
-
-\subsection{高斯 KL 散度与四种等价预测目标}
-
-设反向转移方差固定为各向同性常数 $\Sigma_\theta(x_t, t) = \sigma_t^2 \I$。Ho 等（2020）指出 $\sigma_t^2 = \beta_t$ 与 $\sigma_t^2 = \tilde{\beta}_t$ 对应两种极端情形的精确方差：当 $q(x_0) = \N(0, \I)$ 时真实逆方差为 $\beta_t$，当 $q(x_0) = \delta_{x_0}$ 为单点分布时真实逆方差为 $\tilde{\beta}_t$。在方差固定时，两个同维高斯分布的 KL 散度简化为均值的加权平方误差：
-\begin{equation}
-  L_{t-1} = \E_{q}\!\left[\frac{1}{2\sigma_t^2}\big\|\tilde{\mu}_t(x_t, x_0) - \mu_\theta(x_t, t)\big\|^2\right] + C,
-  \label{eq:kl-mse}
-\end{equation}
-其中 $C$ 与 $\theta$ 无关。围绕 $\mu_\theta(x_t, t)$ 的参数化方式，有以下四种代数等价的预测目标：
-
-\subsubsection{均值预测（$\mu$-prediction）}
-直接用网络输出 $\mu_\theta(x_t, t)$ 拟合 $\tilde{\mu}_t(x_t, x_0)$。由于 $\tilde{\mu}_t$ 中包含占比很大的 $x_t$ 项，网络需同时学习恒等映射与去噪偏移，实际训练效率不如后续参数化。
-
-\subsubsection{干净数据预测（$x_0$-prediction）}
-由式~\eqref{eq:tilde-mu}，$\tilde{\mu}_t(x_t, x_0)$ 是 $x_t$ 与 $x_0$ 的线性组合，而推理时 $x_t$ 已知。令网络预测干净数据 $\hat{x}_\theta(x_t, t)$，并按式~\eqref{eq:tilde-mu} 构造
-\[
-  \mu_\theta(x_t, t) = \frac{\sqrt{\bar{\alpha}_{t-1}}\,\beta_t}{1 - \bar{\alpha}_t}\,\hat{x}_\theta(x_t, t) + \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\,x_t.
-\]
-代入式~\eqref{eq:kl-mse} 后 $x_t$ 项抵消，得
-\begin{equation}
-  L_{t-1} - C = \E_{x_0, \epsilon}\!\left[\frac{\bar{\alpha}_{t-1}\beta_t^2}{2\sigma_t^2(1 - \bar{\alpha}_t)^2}\big\|x_0 - \hat{x}_\theta(x_t, t)\big\|^2\right].
-  \label{eq:x0-loss}
-\end{equation}
-
-\subsubsection{噪声预测（$\epsilon$-prediction）}
-由前向闭式 $x_t = \sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\, \epsilon$ 反解 $x_0 = \frac{1}{\sqrt{\bar{\alpha}_t}}\big(x_t - \sqrt{1 - \bar{\alpha}_t}\,\epsilon\big)$，代入式~\eqref{eq:tilde-mu}：
-\begin{align*}
-  \tilde{\mu}_t(x_t, \epsilon)
-  &= \frac{\sqrt{\bar{\alpha}_{t-1}}\,\beta_t}{1 - \bar{\alpha}_t}\cdot\frac{x_t - \sqrt{1 - \bar{\alpha}_t}\,\epsilon}{\sqrt{\bar{\alpha}_t}} + \frac{\sqrt{\alpha_t}(1 - \bar{\alpha}_{t-1})}{1 - \bar{\alpha}_t}\,x_t \\
-  &= \frac{\beta_t + \alpha_t(1 - \bar{\alpha}_{t-1})}{\sqrt{\alpha_t}(1 - \bar{\alpha}_t)}\,x_t - \frac{\beta_t}{\sqrt{\alpha_t}\sqrt{1 - \bar{\alpha}_t}}\,\epsilon.
-\end{align*}
-利用 $\beta_t + \alpha_t(1 - \bar{\alpha}_{t-1}) = (1 - \alpha_t) + \alpha_t - \bar{\alpha}_t = 1 - \bar{\alpha}_t$ 约去公因式，得
-\begin{equation}
-  \tilde{\mu}_t(x_t, \epsilon) = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{\beta_t}{\sqrt{1 - \bar{\alpha}_t}}\,\epsilon\right).
-  \label{eq:mu-eps}
-\end{equation}
-令网络预测噪声 $\epsilon_\theta(x_t, t)$ 并设 $\mu_\theta(x_t, t) = \frac{1}{\sqrt{\alpha_t}}\!\left(x_t - \frac{\beta_t}{\sqrt{1 - \bar{\alpha}_t}}\,\epsilon_\theta(x_t, t)\right)$，代入式~\eqref{eq:kl-mse} 得
-\begin{equation}
-  L_{t-1} - C = \E_{x_0, \epsilon}\!\left[\frac{\beta_t^2}{2\sigma_t^2 \alpha_t (1 - \bar{\alpha}_t)}\big\|\epsilon - \epsilon_\theta(x_t, t)\big\|^2\right].
-  \label{eq:eps-loss}
-\end{equation}
-
-\subsubsection{角速度预测（$v$-prediction）}
-在保方差约束 $\bar{\alpha}_t + (1 - \bar{\alpha}_t) = 1$ 下，引入相位角 $\phi_t \in [0, \pi/2]$ 使 $\sqrt{\bar{\alpha}_t} = \cos\phi_t$、$\sqrt{1 - \bar{\alpha}_t} = \sin\phi_t$（Salimans 与 Ho，2022~\cite{salimans2022progressive}），则 $x_t = \cos\phi_t\, x_0 + \sin\phi_t\, \epsilon$ 在 $(x_0, \epsilon)$ 平面内沿圆弧旋转（见图~\ref{fig:v-pred}）。定义\textbf{角速度}为 $x_t$ 对 $\phi_t$ 的导数：
-\begin{equation}
-  v_t := \frac{\mathrm{d}x_t}{\mathrm{d}\phi_t} = -\sin\phi_t\, x_0 + \cos\phi_t\, \epsilon = \sqrt{\bar{\alpha}_t}\,\epsilon - \sqrt{1 - \bar{\alpha}_t}\,x_0.
-  \label{eq:v-def}
-\end{equation}
-旋转矩阵 $\begin{pmatrix}\cos\phi_t & \sin\phi_t \\ -\sin\phi_t & \cos\phi_t\end{pmatrix}$ 为正交矩阵，其逆即转置，由此可无奇点地由 $(x_t, v_\theta)$ 还原 $x_0$ 与 $\epsilon$：
-\begin{equation}
-  \hat{x}_0 = \sqrt{\bar{\alpha}_t}\, x_t - \sqrt{1 - \bar{\alpha}_t}\, v_\theta, \qquad
-  \hat{\epsilon} = \sqrt{1 - \bar{\alpha}_t}\, x_t + \sqrt{\bar{\alpha}_t}\, v_\theta.
-  \label{eq:v-recover}
-\end{equation}
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[scale=1.1, >=Stealth]
-  \draw[->, color=muted, thick] (-0.3,0) -- (3.0,0) node[right, color=ink] {$x_0$};
-  \draw[->, color=muted, thick] (0,-0.3) -- (0,3.0) node[above, color=ink] {$\epsilon$};
-  \draw[dashed, color=rulegray, thick] (2.3,0) arc (0:90:2.3);
-  \coordinate (O) at (0,0);
-  \coordinate (Xt) at ({2.3*cos(38)},{2.3*sin(38)});
-  \draw[->, thick, color=ink] (O) -- (Xt) node[midway, below right, font=\small] {$x_t$};
-  \draw[->, thick, color=slate] (Xt) -- ($(Xt)+({-1.05*sin(38)},{1.05*cos(38)})$) node[above right, font=\small] {$v_t = \frac{\mathrm{d}x_t}{\mathrm{d}\phi_t}$};
-  \draw[color=ink] (0.65,0) arc (0:38:0.65) node[midway, right, font=\footnotesize] {$\phi_t$};
-  \fill[ink] (Xt) circle (1.6pt);
-\end{tikzpicture}
-\caption{$v$-prediction 的正交旋转几何：$x_t$ 随相位角 $\phi_t$ 沿圆弧由 $x_0$ 转至 $\epsilon$，角速度 $v_t$ 始终沿切向与 $x_t$ 正交。}
-\label{fig:v-pred}
-\end{figure}
-
-表~\ref{tab:pred-targets} 比较了三种主要预测目标在时间边界处的数值性态。$x_0$-prediction 与 $\epsilon$-prediction 分别在低信噪比端与高信噪比端出现条件数恶化，而 $v$-prediction 在两端平滑过渡。
-
-\begin{table}[!htbp]
-\centering
-\caption{三种预测目标在高低信噪比边界处的性质对比（$\SNR(t) = \bar{\alpha}_t / (1-\bar{\alpha}_t)$）。}
-\label{tab:pred-targets}
-\renewcommand{\arraystretch}{1.32}\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
-\toprule
-\textbf{预测目标} & \textbf{低噪声端 $t\to 0$（高 SNR）} & \textbf{高噪声端 $t\to T$（低 SNR）} & \textbf{数值特点} \\
-\midrule
-$x_0$-prediction & $x_t \approx x_0$，接近恒等映射，易于预测 & $x_t \approx \epsilon$，需从极弱信号还原 $x_0$，误差较大 & 高噪声段梯度剧烈、易产生均值模糊 \\
-$\epsilon$-prediction & 噪声幅值极小，分离 $\epsilon$ 困难，反推 $x_0$ 时误差放大 & $x_t \approx \epsilon$，预测目标稳定 & DDPM 默认形式，但在极高 SNR 处较敏感 \\
-$v$-prediction & $v_t \approx \epsilon$，退化为微弱噪声预测 & $v_t \approx -x_0$，退化为数据预测 & 全时间域条件数平稳，适合蒸馏与高维生成 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{简化损失、信噪比加权与噪声调度}
-
-实验中，省去式~\eqref{eq:eps-loss} 中的时间相关权重系数并将 $t = 1$ 统一纳入均匀采样，可得到简化训练目标（Ho 等，2020）：
-\begin{equation}
-  L_{\mathrm{simple}}(\theta) = \E_{t \sim \mathcal{U}\{1,\dots,T\},\, x_0 \sim q(x_0),\, \epsilon \sim \N(0,\I)}\!\left[\big\|\epsilon - \epsilon_\theta\!\left(\sqrt{\bar{\alpha}_t}\, x_0 + \sqrt{1 - \bar{\alpha}_t}\,\epsilon,\, t\right)\big\|^2\right].
-  \label{eq:ddpm-simple}
-\end{equation}
-
-从信噪比 $\SNR(t) := \frac{\bar{\alpha}_t}{1 - \bar{\alpha}_t}$ 来看，精确变分损失~\eqref{eq:eps-loss} 的权重 $\frac{\beta_t^2}{2\sigma_t^2\alpha_t(1-\bar{\alpha}_t)}$ 在 $t$ 很小时（$1-\bar{\alpha}_t \ll 1$）急剧增大，使模型将大量容量投入到人眼或人耳几乎难以分辨的微弱高频细节去噪上；省略该权重等价于相对降低小 $t$ 权重、提高中大 $t$ 权重，从而在牺牲少量对数似然界的前提下显著改善样本的全局结构与感知质量。进一步地，Hang 等（2023）~\cite{hang2023minsnr} 提出的 $\mathrm{Min\text{-}SNR}\text{-}\gamma$ 加权策略将 $x_0$-prediction 的损失权重截断为 $\min\{\mathrm{SNR}(t), \gamma\}$（等效于在 $\epsilon$-prediction 中乘以 $\min\{1, \gamma/\mathrm{SNR}(t)\}$），在抑制高信噪比端梯度过大的同时平衡了各时间步的优化冲突。
-
-噪声调度 $\{\beta_t\}$ 决定 $\bar{\alpha}_t$ 随 $t$ 的衰减形态。线性调度（$\beta_t$ 从 $10^{-4}$ 线性增至 $0.02$）在后半程使 $\bar{\alpha}_t$ 过早接近 $0$，导致高噪声步的有效信息量偏低；Nichol 与 Dhariwal（2021）~\cite{nichol2021improved}提出的余弦调度令 $\bar{\alpha}_t \propto \cos^2\!\big(\frac{t/T + s}{1 + s}\cdot\frac{\pi}{2}\big)$，使 $\bar{\alpha}_t$ 在中间时段近似线性下降、两端平缓过渡，在低分辨率图像与音频任务中通常表现更稳定。
-
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.96\linewidth]{figures/fig_l2_schedules.pdf}
-  \caption{Linear 与 Cosine 噪声调度下的累积信号保留率 $\bar{\alpha}_t$（左）及对数信噪比 $\log\mathrm{SNR}(t)$（右）对比。Linear 调度在 $t/T > 0.65$ 后过早进入近纯噪声平台区，而 Cosine 调度使信噪比在中段平滑过渡，提升有效去噪步数利用率。}
-  \label{fig:l2-schedules}
-\end{figure}
-
-\subsection{DDPM 训练与反向采样算法}
-
-\algobox{算法 2.1：DDPM 训练}{
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item 从训练集中采样干净样本 $x_0 \sim q(x_0)$；
-  \item 独立采样时间步 $t \sim \mathcal{U}\{1, \dots, T\}$ 与噪声 $\epsilon \sim \N(0, \I)$；
-  \item 计算加噪状态 $x_t = \sqrt{\bar{\alpha}_t}\,x_0 + \sqrt{1 - \bar{\alpha}_t}\,\epsilon$；
-  \item 对损失 $\big\|\epsilon - \epsilon_\theta(x_t, t)\big\|^2$ 执行梯度下降更新 $\theta$，重复直至收敛。
-\end{enumerate}
-}
-
-\algobox{算法 2.2：DDPM 反向采样}{
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item 从先验分布采样初始噪声 $x_T \sim \N(0, \I)$；
-  \item 对 $t = T, T-1, \dots, 1$ 依次迭代：
-    \begin{itemize}
-      \setlength{\itemsep}{1pt}
-      \item 若 $t > 1$，采样 $z \sim \N(0, \I)$；若 $t = 1$，令 $z = 0$；
-      \item 计算 $x_{t-1} = \dfrac{1}{\sqrt{\alpha_t}}\!\left(x_t - \dfrac{1 - \alpha_t}{\sqrt{1 - \bar{\alpha}_t}}\,\epsilon_\theta(x_t, t)\right) + \sigma_t z$；
-    \end{itemize}
-  \item 返回最终样本 $x_0$。
-\end{enumerate}
-}
-
-% ====================================================================
-% LECTURE 3
-% ====================================================================
-\lesson{得分匹配与朗之万动力学}
-
-\subsection{能量模型、配分函数与得分函数}
-
-基于能量的概率模型（Energy-Based Model，EBM）通过未归一化能量函数 $E_\theta(x)$ 定义分布：
-\begin{equation}
-  p_\theta(x) = \frac{\exp(-E_\theta(x))}{Z_\theta}, \qquad Z_\theta = \int_{\R^D} \exp(-E_\theta(x))\dd x.
-\end{equation}
-在高维空间 $\R^D$ 中，配分函数 $Z_\theta$ 的积分通常不可计算，因而难以直接实施最大似然训练。
-
-\begin{definition}[得分函数]
-  概率密度 $p(x)$ 的斯坦得分函数（Stein Score）定义为对数密度关于数据变量 $x$ 的梯度：
-  \begin{equation}
-    s(x) := \nabla_x \log p(x).
-  \end{equation}
-\end{definition}
-
-对 $p_\theta(x)$ 取关于 $x$ 的对数梯度时，与 $x$ 无关的配分函数 $Z_\theta$ 自动消去：
-\[
-  s_\theta(x) = \nabla_x \log p_\theta(x) = -\nabla_x E_\theta(x) - \nabla_x \log Z_\theta = -\nabla_x E_\theta(x).
-\]
-从几何角度看，$s(x)$ 是数据空间上的向量场，在每一点指向概率密度增长最快的方向。因此，可以绕开配分函数归一化，直接训练神经网络 $s_\theta(x)$ 逼近真实数据的得分场 $\nabla_x \log p_{\mathrm{data}}(x)$。
-
-\begin{example}[一维高斯分布的得分函数]
-  设 $p(x) = \N(x; \mu, \sigma^2)$，其对数密度为 $\log p(x) = -\frac{(x - \mu)^2}{2\sigma^2} - \log(\sqrt{2\pi}\sigma)$，求导即得
-  \[
-    s(x) = \frac{\mathrm{d}}{\mathrm{d}x}\log p(x) = -\frac{x - \mu}{\sigma^2}.
-  \]
-  当 $x > \mu$ 时 $s(x) < 0$，当 $x < \mu$ 时 $s(x) > 0$，在众数 $x = \mu$ 处 $s(\mu) = 0$。可见得分场始终指向密度中心 $\mu$，且偏移越远或分布越集中（$\sigma$ 越小），恢复力越强。
-\end{example}
-
-\subsection{显式得分匹配（ESM）与隐式得分匹配（ISM）}
-
-最直接的回归目标是\textbf{显式得分匹配（Explicit Score Matching，ESM）}：
-\begin{equation}
-  J_{\mathrm{ESM}}(\theta) = \frac{1}{2}\E_{p_{\mathrm{data}}(x)}\!\Big[\big\|s_\theta(x) - \nabla_x \log p_{\mathrm{data}}(x)\big\|^2\Big].
-  \label{eq:esm}
-\end{equation}
-由于真实分布 $p_{\mathrm{data}}(x)$ 未知，$\nabla_x \log p_{\mathrm{data}}(x)$ 无法直接计算。Hyv\"arinen（2005）~\cite{hyvarinen2005score}利用分部积分消除了未知的真实得分，得到\textbf{隐式得分匹配（Implicit Score Matching，ISM）}。
-
-\begin{theorem}[隐式得分匹配等价性]
-  假设当 $\|x\|\to\infty$ 时边界项满足 $p_{\mathrm{data}}(x)\, s_\theta(x) \to 0$，则有
-  \begin{equation}
-    J_{\mathrm{ESM}}(\theta) = \underbrace{\E_{p_{\mathrm{data}}(x)}\!\left[\tr\!\big(\nabla_x s_\theta(x)\big) + \frac{1}{2}\|s_\theta(x)\|^2\right]}_{J_{\mathrm{ISM}}(\theta)} + C,
-    \label{eq:ism}
-  \end{equation}
-  其中 $\tr(\nabla_x s_\theta(x)) = \nabla_x \cdot s_\theta(x) = \sum_{i=1}^{D} \frac{\partial s_{\theta,i}(x)}{\partial x_i}$ 为得分场的雅可比迹（散度），$C$ 与 $\theta$ 无关。
-\end{theorem}
-
-\begin{proof}
-  将式~\eqref{eq:esm} 展开为三项：
-  \[
-    J_{\mathrm{ESM}}(\theta) = \frac{1}{2}\E_{p_{\mathrm{data}}}\!\left[\|s_\theta(x)\|^2\right] - \E_{p_{\mathrm{data}}}\!\left[s_\theta(x)^\top \nabla_x \log p_{\mathrm{data}}(x)\right] + \frac{1}{2}\E_{p_{\mathrm{data}}}\!\left[\|\nabla_x \log p_{\mathrm{data}}(x)\|^2\right].
-  \]
-  第三项记作常数 $C$。对第二项利用 $\nabla_x \log p = (\nabla_x p)/p$ 并逐坐标分部积分：
-  \begin{align*}
-    -\E_{p_{\mathrm{data}}}\!\left[s_\theta(x)^\top \nabla_x \log p_{\mathrm{data}}(x)\right]
-    &= -\int_{\R^D} s_\theta(x)^\top \nabla_x p_{\mathrm{data}}(x)\dd x
-     = -\sum_{i=1}^{D}\int_{\R^D} s_{\theta,i}(x)\,\frac{\partial p_{\mathrm{data}}(x)}{\partial x_i}\dd x \\
-    &= \sum_{i=1}^{D}\int_{\R^D} p_{\mathrm{data}}(x)\,\frac{\partial s_{\theta,i}(x)}{\partial x_i}\dd x
-     = \E_{p_{\mathrm{data}}(x)}\!\left[\tr\!\big(\nabla_x s_\theta(x)\big)\right].
-  \end{align*}
-  回代即得式~\eqref{eq:ism}。
-\end{proof}
-
-ISM 的计算瓶颈在于雅可比迹 $\tr(\nabla_x s_\theta(x))$：对 $D$ 维输入精确求解需要 $O(D)$ 次反向传播，在图像与音频等高维数据上难以直接扩展。
-
-
-\begin{remark}[切片得分匹配（Sliced Score Matching，SSM）]
-  为规避 ISM 中 $O(D)$ 次反向传播的计算瓶颈，Song 等（2020）~\cite{song2020ssm} 利用 Hutchinson 迹估计子将散度项改写为随机投影方向 $v \sim p_v$（满足 $\E[v v^\top] = \I$）上的二阶导数：
-  $\mathrm{tr}(\nabla_x s_\theta(x)) = \E_v\!\left[v^\top \nabla_x s_\theta(x)\, v\right]$，单次前向--反向传播仅需一次定向导数 $\nabla_x (v^\top s_\theta(x))$，将复杂度降至 $O(1)$。
-\end{remark}
-
-\subsection{去噪得分匹配（DSM）与等价性证明}
-
-Vincent（2011）~\cite{vincent2011dsm}提出的\textbf{去噪得分匹配（Denoising Score Matching，DSM）}通过向数据注入已知高斯扰动避开了雅可比迹计算。设扰动核与加噪边缘分布分别为
-\begin{equation}
-  q_\sigma(\tilde{x}\mid x) = \N(\tilde{x};\, x, \sigma^2 \I), \qquad q_\sigma(\tilde{x}) = \int q_\sigma(\tilde{x}\mid x)\,p_{\mathrm{data}}(x)\dd x.
-\end{equation}
-条件高斯核的得分具有闭式表达式：
-\begin{equation}
-  \nabla_{\tilde{x}} \log q_\sigma(\tilde{x}\mid x) = -\frac{\tilde{x} - x}{\sigma^2}.
-  \label{eq:cond-score}
-\end{equation}
-定义 DSM 目标为对条件得分的直接回归：
-\begin{equation}
-  J_{\mathrm{DSM}}(\theta) = \frac{1}{2}\E_{p_{\mathrm{data}}(x)\,q_\sigma(\tilde{x}\mid x)}\!\left[\big\|s_\theta(\tilde{x}) - \nabla_{\tilde{x}} \log q_\sigma(\tilde{x}\mid x)\big\|^2\right].
-  \label{eq:dsm}
-\end{equation}
-
-\begin{theorem}[DSM 与加噪边缘分布上 ESM 的等价性]
-  对任意 $\sigma > 0$，加噪边缘分布 $q_\sigma(\tilde{x})$ 的得分等于条件得分的条件期望：
-  \begin{equation}
-    \nabla_{\tilde{x}} \log q_\sigma(\tilde{x}) = \E_{q_\sigma(x\mid \tilde{x})}\!\left[\nabla_{\tilde{x}} \log q_\sigma(\tilde{x}\mid x)\right],
-    \label{eq:marginal-score-exp}
-  \end{equation}
-  且 DSM 目标与在 $q_\sigma(\tilde{x})$ 上的显式得分匹配目标仅差一个与 $\theta$ 无关的常数：
-  \begin{equation}
-    J_{\mathrm{ESM}, q_\sigma}(\theta) := \frac{1}{2}\E_{q_\sigma(\tilde{x})}\!\left[\big\|s_\theta(\tilde{x}) - \nabla_{\tilde{x}}\log q_\sigma(\tilde{x})\big\|^2\right] = J_{\mathrm{DSM}}(\theta) + C.
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  对边缘密度求梯度并利用贝叶斯关系 $p_{\mathrm{data}}(x)q_\sigma(\tilde{x}\mid x) = q_\sigma(\tilde{x}) q_\sigma(x\mid \tilde{x})$：
-  \begin{align*}
-    \nabla_{\tilde{x}} \log q_\sigma(\tilde{x})
-    &= \frac{1}{q_\sigma(\tilde{x})}\int p_{\mathrm{data}}(x)\,\nabla_{\tilde{x}} q_\sigma(\tilde{x}\mid x)\dd x \\
-    &= \int \frac{p_{\mathrm{data}}(x)\,q_\sigma(\tilde{x}\mid x)}{q_\sigma(\tilde{x})}\,\nabla_{\tilde{x}}\log q_\sigma(\tilde{x}\mid x)\dd x
-     = \E_{q_\sigma(x\mid \tilde{x})}\!\left[\nabla_{\tilde{x}} \log q_\sigma(\tilde{x}\mid x)\right].
-  \end{align*}
-  比较 $J_{\mathrm{ESM}, q_\sigma}(\theta)$ 与 $J_{\mathrm{DSM}}(\theta)$ 展开后的交叉项：
-  \begin{align*}
-    \E_{q_\sigma(\tilde{x})}\!\left[s_\theta(\tilde{x})^\top \nabla_{\tilde{x}}\log q_\sigma(\tilde{x})\right]
-    &= \E_{q_\sigma(\tilde{x})}\!\left[s_\theta(\tilde{x})^\top \E_{q_\sigma(x\mid \tilde{x})}\!\left[\nabla_{\tilde{x}}\log q_\sigma(\tilde{x}\mid x)\right]\right] \\
-    &= \E_{p_{\mathrm{data}}(x)\,q_\sigma(\tilde{x}\mid x)}\!\left[s_\theta(\tilde{x})^\top \nabla_{\tilde{x}}\log q_\sigma(\tilde{x}\mid x)\right].
-  \end{align*}
-  两式关于 $\theta$ 的依赖项完全一致，仅常数项不同，故最优解均为 $s^*(\tilde{x}) = \nabla_{\tilde{x}}\log q_\sigma(\tilde{x})$。
-\end{proof}
-
-\begin{remark}[流形假设与高斯扰动的正则化作用]
-  自然图像与语音波形等高维数据通常集中分布在低维流形上，在流形之外概率密度为零，导致原始得分 $\nabla_x \log p_{\mathrm{data}}(x)$ 在环境空间 $\R^D$ 的绝大多数区域无定义。引入各向同性高斯扰动 $q_\sigma(\tilde{x}\mid x) = \N(x, \sigma^2\I)$ 后，卷积分布 $q_\sigma(\tilde{x})$ 的支撑集扩展至整个 $\R^D$ 且处处光滑严格正定，既保证得分场全局有定义，又使 DSM 目标在工程上稳定可微。
-\end{remark}
-
-\subsection{Tweedie 公式、MMSE 去噪与 DDPM 的等价关系}
-
-将条件得分~\eqref{eq:cond-score} 代入式~\eqref{eq:marginal-score-exp}，即得 Tweedie 公式：
-\begin{equation}
-  \nabla_{\tilde{x}} \log q_\sigma(\tilde{x}) = \E_{q_\sigma(x\mid \tilde{x})}\!\left[-\frac{\tilde{x} - x}{\sigma^2}\right] = \frac{\E[x\mid \tilde{x}] - \tilde{x}}{\sigma^2}
-  \quad\Longleftrightarrow\quad
-  \E[x \mid \tilde{x}] = \tilde{x} + \sigma^2 \nabla_{\tilde{x}} \log q_\sigma(\tilde{x}).
-  \label{eq:tweedie}
-\end{equation}
-由于后验均值 $\E[x\mid \tilde{x}]$ 是均方误差意义下的最优去噪估计（MMSE Estimator），Tweedie 公式建立了去噪估计与加噪分布得分之间的一一对应。
-
-将其应用于第一讲的 DDPM 保方差加噪分布 $q(x_t\mid x_0) = \N(\sqrt{\bar{\alpha}_t}\,x_0, (1-\bar{\alpha}_t)\I)$。由 $x_t = \sqrt{\bar{\alpha}_t}\,x_0 + \sqrt{1-\bar{\alpha}_t}\,\epsilon$，条件得分为
-\[
-  \nabla_{x_t} \log q(x_t\mid x_0) = -\frac{x_t - \sqrt{\bar{\alpha}_t}\,x_0}{1 - \bar{\alpha}_t} = -\frac{\epsilon}{\sqrt{1 - \bar{\alpha}_t}}.
-\]
-对两边取关于 $q(x_0\mid x_t)$ 的条件期望，可得 DDPM 噪声预测与得分函数的线性换算及 VP 形式的 Tweedie 公式：
-\begin{equation}
-  s_\theta(x_t, t) = -\frac{\epsilon_\theta(x_t, t)}{\sqrt{1 - \bar{\alpha}_t}}, \qquad
-  \E[x_0 \mid x_t] = \frac{1}{\sqrt{\bar{\alpha}_t}}\!\Big(x_t + (1 - \bar{\alpha}_t)\nabla_{x_t}\log q(x_t)\Big).
-  \label{eq:ddpm-score-equiv}
-\end{equation}
-\begin{remark}
-  第二讲由变分下界导出的 DDPM 简化噪声损失 $\E[\|\epsilon - \epsilon_\theta(x_t,t)\|^2]$，与本讲的多尺度去噪得分匹配损失 $\E[(1-\bar{\alpha}_t)\|s_\theta(x_t,t) - \nabla_{x_t}\log q(x_t\mid x_0)\|^2]$ 在数学上完全等价。
-\end{remark}
-
-
-从经验贝叶斯（Robbins，1956；Efron，2011~\cite{efron2011tweedie}）视角看，Tweedie 公式揭示了最优 MMSE 去噪器的闭式结构：利用边缘密度对样本集 $\{x^{(i)}\}_{i=1}^N$ 的核密度展开，可得 $\E[x_0\mid x_t] = \sum_{i=1}^N w_i(x_t)\, x^{(i)}$，其中权重 $w_i(x_t) \propto \exp\!\big(-\|x_t - \sqrt{\bar{\alpha}_t} x^{(i)}\|^2 / (2(1-\bar{\alpha}_t))\big)$。当噪声极小时，权重坍缩到最近邻训练样本；当噪声适中时，多个邻近样本的加权平均促成了分布间的平滑泛化。
-
-\subsection{朗之万动力学与退火朗之万采样（NCSN）}
-
-已知得分估计 $s_\theta(x) \approx \nabla_x \log p(x)$ 后，若仅沿得分作梯度上升，样本会收敛到局部极大值而丢失分布多样性。为从目标分布采样，采用\textbf{朗之万动力学（Langevin Dynamics）}：
-\begin{equation}
-  x_{i+1} = x_i + \frac{\eta}{2}\, s_\theta(x_i) + \sqrt{\eta}\, z_i, \qquad z_i \sim \N(0, \I),
-  \label{eq:langevin}
-\end{equation}
-其中 $\eta > 0$ 为步长。漂移项 $\frac{\eta}{2}s_\theta(x_i)$ 推动样本走向高密度区，随机项 $\sqrt{\eta}z_i$ 提供探索涨落；在正则条件下，当 $\eta \to 0$ 且步数 $K \to \infty$ 时，$x_K$ 依分布收敛至 $p(x)$。（严格而言，有限步长 $\eta > 0$ 的无修正朗之万算法存在 $O(\eta)$ 离散化偏差；低维情形可配合 Metropolis--Hastings 拒绝步骤消除偏差，但高维生成中因接受率估计代价过高，通常直接采用小步长退火迭代。）
-
-Song 与 Ermon（2019）指出，直接对原始数据分布做单尺度得分匹配并运行朗之万采样存在三类困难：
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item \textbf{流形假设}：高维真实数据通常支集于低维流形上，流形外部密度为零，得分 $\nabla_x \log p_{\mathrm{data}}(x)$ 无定义；
-  \item \textbf{低密度区域估计误差大}：远离训练样本的区域缺乏监督信号，$s_\theta(x)$ 误差显著，导致从随机初值出发的采样链难以收敛至高密度流形；
-  \item \textbf{多峰混合缓慢与相对权重丢失}：对于被低密度区域隔开的多峰混合分布 $p(x) = \pi p_1(x) + (1-\pi) p_2(x)$，在各峰支撑域内 $\nabla_x \log p(x)$ 几乎与混合权重 $\pi$ 无关，朗之万链难以跨峰转移，无法恢复真实的峰间比例。
-\end{enumerate}
-
-为此，\textbf{噪声条件得分网络（Noise Conditional Score Network，NCSN）}~\cite{song2019ncsn}引入几何递减的噪声序列 $\sigma_1 > \sigma_2 > \cdots > \sigma_L$：大噪声 $\sigma_1$ 将数据扩散至全空间并连通分离多峰，小噪声 $\sigma_L$ 则保留原始精细分布。单个条件网络 $s_\theta(x, \sigma_i)$ 按权重 $\lambda(\sigma_i) = \sigma_i^2$ 联合训练（该权重使各尺度下的目标项 $\sigma_i \nabla_{\tilde{x}}\log q_{\sigma_i}(\tilde{x}\mid x) = -\epsilon$ 保持单位量级）：
-\begin{equation}
-  \mathcal{L}_{\mathrm{NCSN}}(\theta) = \frac{1}{2L}\sum_{i=1}^{L} \sigma_i^2\, \E_{p_{\mathrm{data}}(x),\,\tilde{x}\sim\N(x,\sigma_i^2\I)}\!\left[\left\|s_\theta(\tilde{x}, \sigma_i) + \frac{\tilde{x} - x}{\sigma_i^2}\right\|^2\right].
-\end{equation}
-采样采用\textbf{退火朗之万动力学（Annealed Langevin Dynamics）}：从 $\sigma_1$ 依次退火至 $\sigma_L$，在每个尺度 $\sigma_i$ 以步长 $\eta_i = \eta\cdot(\sigma_i / \sigma_L)^2$ 运行 $M$ 步朗之万迭代，并将当前尺度的终点作为下一尺度的初值（多尺度扰动对低密度盲区的填平效果见图~\ref{fig:l3-score-langevin}）。
-
-% ====================================================================
-% LECTURE 4
-% ====================================================================
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.96\linewidth]{figures/fig_l3_score_langevin.pdf}
-  \caption{二维双峰混合高斯分布的得分向量场对比。左：原始分布（$\sigma \approx 0$）在两峰之间存在低密度盲区，朗之万链难以跨模态混合；右：注入大尺度噪声 $\sigma_1$ 后低密度区被填平，退火朗之万采样得以由粗到细跨越模态并准确收敛。}
-  \label{fig:l3-score-langevin}
-\end{figure}
-
-\lesson{连续时间扩散：SDE、Fokker--Planck 方程、概率流 ODE 与 DDIM}
-
-\subsection{布朗运动、前向 SDE 与 VP / VE 连续极限}
-
-将离散扩散步数取极限 $N \to \infty$，DDPM 与 NCSN（SMLD）可统一表述为连续时间 $t \in [0, 1]$ 上的\textbf{随机微分方程（Stochastic Differential Equation，SDE）}（Song 等，2021~\cite{song2021sde}）。标准布朗运动 $w_t$ 满足 $w_0 = 0$、具有独立增量，且对任意 $s < t$ 有 $w_t - w_s \sim \N(0, (t-s)\I)$，其无穷小增量可形式记为 $\mathrm{d}w_t \sim \N(0, \mathrm{d}t\,\I)$（量级 $O(\sqrt{\mathrm{d}t})$）。
-
-一般形式的前向扩散 SDE 写为
-\begin{equation}
-  \mathrm{d}x = f(x, t)\dd t + g(t)\dd w,
-  \label{eq:forward-sde}
-\end{equation}
-其中 $f(x, t)$ 为漂移系数，$g(t)$ 为扩散系数。
-
-\subsubsection{DDPM 的连续极限：VP-SDE}
-在 DDPM 递推 $x_i = \sqrt{1 - \beta_i}\, x_{i-1} + \sqrt{\beta_i}\,\epsilon_{i-1}$ 中，取步长 $\Delta t = 1/N$，$t = i/N$，令 $\beta_i = \beta(t)\Delta t$。展开 $\sqrt{1 - \beta(t)\Delta t} = 1 - \frac{1}{2}\beta(t)\Delta t + O(\Delta t^2)$，得
-\[
-  x(t + \Delta t) - x(t) = -\frac{1}{2}\beta(t)x(t)\Delta t + \sqrt{\beta(t)\Delta t}\,\epsilon + O(\Delta t^2).
-\]
-令 $\Delta t \to 0$，即得\textbf{保方差 SDE（VP-SDE）}：
-\begin{equation}
-  \mathrm{d}x = -\frac{1}{2}\beta(t)\,x\dd t + \sqrt{\beta(t)}\dd w.
-  \label{eq:vp-sde}
-\end{equation}
-
-\subsubsection{NCSN 的连续极限：VE-SDE}
-在 NCSN 马尔可夫链 $x_i = x_{i-1} + \sqrt{\sigma_i^2 - \sigma_{i-1}^2}\,\epsilon_{i-1}$ 中，由 $\sigma_i^2 - \sigma_{i-1}^2 \approx \frac{\mathrm{d}[\sigma^2(t)]}{\mathrm{d}t}\Delta t$，令 $\Delta t \to 0$ 即得\textbf{方差爆炸 SDE（VE-SDE）}：
-\begin{equation}
-  \mathrm{d}x = \sqrt{\frac{\mathrm{d}[\sigma^2(t)]}{\mathrm{d}t}}\dd w \qquad \big(f(x, t) = 0\big).
-  \label{eq:ve-sde}
-\end{equation}
-
-\begin{table}[H]
-\centering
-\caption{VP-SDE 与 VE-SDE 的前向微分形式及闭式转移核对照。}
-\label{tab:vp-ve-sde}
-\renewcommand{\arraystretch}{1.28}
-\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule
-\textbf{要素} & \textbf{VP-SDE（DDPM 连续极限）} & \textbf{VE-SDE（NCSN 连续极限）} \\
-\midrule
-漂移系数 $f(x, t)$ & $-\frac{1}{2}\beta(t)\, x$ & $0$ \\
-扩散系数 $g(t)$ & $\sqrt{\beta(t)}$ & $\sqrt{\frac{\mathrm{d}[\sigma^2(t)]}{\mathrm{d}t}}$ \\
-条件均值 $\mu_t(x_0)$ & $\exp\!\big(-\frac{1}{2}\int_0^t \beta(\tau)\dd\tau\big)\,x_0$ & $x_0$ \\
-条件方差 $\sigma_t^2$ & $1 - \exp\!\big(-\int_0^t \beta(\tau)\dd\tau\big)$ & $\sigma^2(t) - \sigma^2(0)$ \\
-终端先验（$t=1$） & 各向同性标准正态 $\N(0, \I)$ & 大方差高斯 $\N(0, \sigma^2(1)\I)$ \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{连续性方程、Fokker--Planck 方程与概率流 ODE}
-
-对于确定性常微分方程 $\frac{\mathrm{d}x}{\mathrm{d}t} = v(x, t)$，概率质量守恒给出\textbf{连续性方程}：
-\begin{equation}
-  \frac{\partial p_t(x)}{\partial t} = -\nabla_x \cdot \big(p_t(x)\, v(x, t)\big).
-  \label{eq:continuity}
-\end{equation}
-对于前向 SDE~\eqref{eq:forward-sde}，边缘密度 $p_t(x)$ 的演化由 \textbf{Fokker--Planck 方程（FPE）}刻画：
-\begin{equation}
-  \frac{\partial p_t(x)}{\partial t} = -\nabla_x \cdot \big(f(x, t)\, p_t(x)\big) + \frac{1}{2}g(t)^2 \Delta_x p_t(x),
-  \label{eq:fpe}
-\end{equation}
-其中 $\Delta_x p_t = \nabla_x \cdot (\nabla_x p_t)$ 为拉普拉斯算子。利用恒等式 $\nabla_x p_t(x) = p_t(x)\nabla_x \log p_t(x)$，可将二阶扩散项吸收进散度算子内部：
-\begin{align}
-  \frac{\partial p_t(x)}{\partial t}
-  &= -\nabla_x \cdot \big(f(x, t)\, p_t(x)\big) + \nabla_x \cdot \left(\frac{1}{2}g(t)^2\, p_t(x)\,\nabla_x \log p_t(x)\right) \nonumber \\
-  &= -\nabla_x \cdot \!\left[\left(f(x, t) - \frac{1}{2}g(t)^2 \nabla_x \log p_t(x)\right) p_t(x)\right].
-  \label{eq:fpe-to-ode}
-\end{align}
-对照连续性方程~\eqref{eq:continuity}，可知如下确定性常微分方程——\textbf{概率流 ODE（Probability Flow ODE，PF-ODE）}——在任意时刻 $t \in [0, 1]$ 上与前向 SDE~\eqref{eq:forward-sde} 具有完全相同的边缘概率密度 $p_t(x)$：
-\begin{equation}
-  \mathrm{d}x = \left[f(x, t) - \frac{1}{2}g(t)^2 \nabla_x \log p_t(x)\right]\mathrm{d}t.
-  \label{eq:pf-ode}
-\end{equation}
-PF-ODE 的确定性使高阶 ODE 求解器加速采样与唯一潜变量编码成为可能，同时也将扩散模型纳入连续归一化流框架，支持\textbf{精确对数似然计算}：依据瞬时变量替换公式（Instantaneous Change of Variables），沿 PF-ODE 轨迹积分即可得
-\[
-  \log p_0(x(0)) = \log p_1(x(1)) + \int_0^1 \nabla_x \cdot \tilde{f}_\theta(x(t), t)\dd t,
-\]
-其中 $\tilde{f}_\theta$ 为 PF-ODE 漂移项，散度积分可通过 Skilling--Hutchinson 迹估计子高效近似~\cite{song2021sde}。
-
-\subsection{逆时间 SDE 与预测–校正采样}
-
-根据 Anderson（1982）~\cite{anderson1982}的时间反演定理，前向 SDE~\eqref{eq:forward-sde} 对应的逆时间随机过程为
-\begin{equation}
-  \mathrm{d}x = \left[f(x, t) - g(t)^2 \nabla_x \log p_t(x)\right]\mathrm{d}t + g(t)\dd\bar{w},
-  \label{eq:reverse-sde}
-\end{equation}
-其中 $\mathrm{d}t < 0$ 表示时间从 $1$ 逆行至 $0$，$\bar{w}$ 为逆时间标准布朗运动。
-
-\begin{remark}[系数 $\frac{1}{2}g^2$ 与 $g^2$ 的差异及离散化符号]
-  在逆向演化中，PF-ODE~\eqref{eq:pf-ode} 不注入额外随机项，仅需 $-\frac{1}{2}g(t)^2\nabla_x\log p_t(x)$ 抵消前向扩散的展宽效应；而逆时间 SDE~\eqref{eq:reverse-sde} 包含随机项 $g(t)\dd\bar{w}$，其在逆行方向上同样引起方差扩散，因此需要双倍得分项 $-g(t)^2\nabla_x\log p_t(x)$ 以同时抵消前向扩散与逆向注入噪声。
-
-  做数值离散化时，令步长 $\Delta t > 0$，由 $t$ 退至 $t - \Delta t$ 时 $\mathrm{d}t = -\Delta t$、$\mathrm{d}x = x(t-\Delta t) - x(t)$，于是 Euler--Maruyama 更新式为
-  \[
-    x(t - \Delta t) = x(t) - f(x, t)\Delta t + g(t)^2 s_\theta(x, t)\Delta t + g(t)\sqrt{\Delta t}\,z, \qquad z \sim \N(0, \I).
-  \]
-  负负得正后得分项系数为 $+g(t)^2\Delta t > 0$，沿密度上升方向驱动样本。
-\end{remark}
-
-\textbf{预测–校正（Predictor--Corrector，PC）采样}结合了逆时间 SDE 与朗之万采样：每一步先由预测器（如逆时间 SDE 的 Euler--Maruyama 步或 DDPM 祖先采样步）将状态从时刻 $t$ 推进到 $t - \Delta t$；随后在固定时刻 $t - \Delta t$ 上用校正器（若干步朗之万迭代）依据 $s_\theta(x, t-\Delta t)$ 修正离散化偏差，使采样分布更接近真实边缘分布 $p_{t-\Delta t}(x)$。图~\ref{fig:l4-sde-ode} 直观对比了一维 VP-SDE 下的概率流 ODE 与逆时间 SDE 采样轨迹。
-
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.95\linewidth]{figures/fig_l4_sde_ode.pdf}
-  \caption{一维 VP-SDE 下的边缘密度 $p_t(x)$（蓝色等高线）及其对应的概率流 ODE 确定性轨迹（深蓝实线）与逆时间 SDE 随机采样路径（琥珀色折线）。尽管单条轨迹形态迥异，二者在任意时刻 $t \in [0, 1]$ 均精确共享同一边缘分布 $p_t(x)$。}
-  \label{fig:l4-sde-ode}
-\end{figure}
-
-\subsection{DDIM 与概率流 ODE 的精确等价证明}
-
-Song 等（2021）~\cite{song2020ddim} 提出的\textbf{去噪扩散隐式模型（DDIM）}构造了一族与 DDPM 拥有相同前向边缘分布 $q(x_t\mid x_0)$ 的非马尔可夫过程，从而可直接复用 DDPM 权重，并给出含可调随机参数 $\sigma_t$ 的通用更新式：
-\begin{equation}
-  x_{t-1} = \sqrt{\bar{\alpha}_{t-1}}\,\underbrace{\left(\frac{x_t - \sqrt{1 - \bar{\alpha}_t}\,\epsilon_\theta(x_t, t)}{\sqrt{\bar{\alpha}_t}}\right)}_{\hat{x}_0(x_t, t)} + \sqrt{1 - \bar{\alpha}_{t-1} - \sigma_t^2}\,\epsilon_\theta(x_t, t) + \sigma_t \epsilon_t.
-  \label{eq:ddim-general}
-\end{equation}
-在文献中常引入超参数 $\eta \in [0, 1]$ 将随机项写为 $\sigma_t(\eta) = \eta\sqrt{\frac{1 - \bar{\alpha}_{t-1}}{1 - \bar{\alpha}_t}}\sqrt{1 - \frac{\bar{\alpha}_t}{\bar{\alpha}_{t-1}}}$：当 $\eta = 1$（即 $\sigma_t = \sqrt{\tilde{\beta}_t}$）时，式~\eqref{eq:ddim-general} 精确还原 DDPM；当 $\sigma_t = 0$ 时，随机项消失，得到确定性 DDIM，并支持在任意递减时间子序列 $t \to s < t$ 上跳步更新：
-\begin{equation}
-  x_s = \sqrt{\bar{\alpha}_s}\left(\frac{x_t - \sqrt{1 - \bar{\alpha}_t}\,\epsilon_\theta(x_t, t)}{\sqrt{\bar{\alpha}_t}}\right) + \sqrt{1 - \bar{\alpha}_s}\,\epsilon_\theta(x_t, t).
-  \label{eq:ddim-det}
-\end{equation}
-
-\begin{theorem}[确定性 DDIM 与 VP 概率流 ODE 的等价性]
-  引入归一化状态 $\tilde{x}(t) := x(t)/\sqrt{\bar{\alpha}(t)}$ 与噪声信号比 $\gamma(t) := \sqrt{(1 - \bar{\alpha}(t))/\bar{\alpha}(t)}$，则 VP-SDE 对应的概率流 ODE 化为 $\mathrm{d}\tilde{x} = \epsilon_\theta(x, t)\dd\gamma(t)$，其从 $t$ 到 $s$ 的一阶 Euler 离散化即确定性 DDIM 更新式~\eqref{eq:ddim-det}。
-\end{theorem}
-
-\begin{proof}
-  将 VP-SDE~\eqref{eq:vp-sde} 的 $f(x, t) = -\frac{1}{2}\beta(t)x$、$g(t) = \sqrt{\beta(t)}$ 及得分换算 $\nabla_x\log p_t(x) = -\frac{\epsilon_\theta(x, t)}{\sqrt{1 - \bar{\alpha}(t)}}$ 代入 PF-ODE~\eqref{eq:pf-ode}，得
-  \[
-    \mathrm{d}x = \left[-\frac{1}{2}\beta(t)\,x + \frac{1}{2}\beta(t)\,\frac{\epsilon_\theta(x, t)}{\sqrt{1 - \bar{\alpha}(t)}}\right]\mathrm{d}t.
-  \]
-  连续时间下 $\bar{\alpha}(t) = \exp\!\big(-\int_0^t \beta(\tau)\dd\tau\big)$ 满足 $\frac{\mathrm{d}\bar{\alpha}}{\mathrm{d}t} = -\beta(t)\bar{\alpha}(t)$。对 $\tilde{x}(t) = x(t)/\sqrt{\bar{\alpha}(t)}$ 求微分：
-  \begin{align*}
-    \mathrm{d}\!\left(\frac{x(t)}{\sqrt{\bar{\alpha}(t)}}\right)
-    &= \frac{\mathrm{d}x}{\sqrt{\bar{\alpha}(t)}} - \frac{x(t)}{2\,\bar{\alpha}(t)^{3/2}}\dd\bar{\alpha}(t)
-     = \frac{\mathrm{d}x + \frac{1}{2}\beta(t)x(t)\dd t}{\sqrt{\bar{\alpha}(t)}} \\
-    &= \frac{\beta(t)}{2\sqrt{\bar{\alpha}(t)}\sqrt{1 - \bar{\alpha}(t)}}\,\epsilon_\theta(x, t)\dd t.
-  \end{align*}
-  又对 $\gamma(t) = \sqrt{\bar{\alpha}(t)^{-1} - 1}$ 求微分：
-  \[
-    \mathrm{d}\gamma(t) = \frac{1}{2\sqrt{\bar{\alpha}^{-1} - 1}}\left(-\bar{\alpha}^{-2}\right)(-\beta(t)\bar{\alpha})\dd t
-    = \frac{\beta(t)}{2\sqrt{\bar{\alpha}(t)}\sqrt{1 - \bar{\alpha}(t)}}\dd t.
-  \]
-  比较两式得 $\mathrm{d}\!\left(\frac{x(t)}{\sqrt{\bar{\alpha}(t)}}\right) = \epsilon_\theta(x(t), t)\dd\!\left(\sqrt{\frac{1 - \bar{\alpha}(t)}{\bar{\alpha}(t)}}\right)$。在区间 $[t, s]$ 上取一阶 Euler 离散化：
-  \[
-    \frac{x_s}{\sqrt{\bar{\alpha}_s}} - \frac{x_t}{\sqrt{\bar{\alpha}_t}}
-    = \epsilon_\theta(x_t, t)\left(\sqrt{\frac{1 - \bar{\alpha}_s}{\bar{\alpha}_s}} - \sqrt{\frac{1 - \bar{\alpha}_t}{\bar{\alpha}_t}}\right).
-  \]
-  两边同乘 $\sqrt{\bar{\alpha}_s}$ 整理即得式~\eqref{eq:ddim-det}。
-\end{proof}
-
-% ====================================================================
-% LECTURE 5
-% ====================================================================
-\lesson{流匹配（Flow Matching）与条件流匹配（CFM）}
-
-\subsection{连续归一化流与时间方向约定}
-
-前四讲先构造随机扩散过程，再借 Fokker--Planck 方程导出对应的概率流 ODE。流匹配（Flow Matching；Lipman 等，2023~\cite{lipman2023fm}）则跳过随机扩散，直接构造一条连接先验分布与数据分布的确定性概率路径，并用神经网络回归其对应的常微分方程速度场。
-
-自本讲起切换为流匹配文献的时间约定：$t = 0$ 对应先验分布 $x_0 \sim p_0$（通常取 $\N(0, \I)$），$t = 1$ 对应数据分布 $x_1 \sim p_1 = p_{\mathrm{data}}$，采样沿时间正向由 $t = 0$ 积分至 $t = 1$。
-
-给定速度场 $u_t : \R^D \to \R^D$，连续归一化流（Continuous Normalizing Flow，CNF）定义流映射 $\psi_t : \R^D \to \R^D$ 为初值问题
-\begin{equation}
-  \frac{\mathrm{d}}{\mathrm{d}t}\psi_t(x) = u_t\big(\psi_t(x)\big), \qquad \psi_0(x) = x
-  \label{eq:cnf-ode}
-\end{equation}
-的解。流映射将先验 $p_0$ 推前为任意时刻的边缘分布 $p_t = [\psi_t]_\# p_0$；由连续性方程，$u_t$ 生成概率路径 $p_t$ 当且仅当
-\begin{equation}
-  \frac{\partial p_t(x)}{\partial t} + \nabla_x \cdot \big(p_t(x)\, u_t(x)\big) = 0.
-  \label{eq:fm-continuity}
-\end{equation}
-
-\subsection{边缘流匹配与条件路径的边缘化定理}
-
-若边缘概率路径 $p_t(x)$ 与边缘速度场 $u_t(x)$ 已知，可直接最小化\textbf{边缘流匹配（FM）}回归损失：
-\begin{equation}
-  \mathcal{L}_{\mathrm{FM}}(\theta) = \E_{t \sim \mathcal{U}[0,1],\, x \sim p_t(x)}\!\left[\big\|v_\theta(x, t) - u_t(x)\big\|^2\right].
-  \label{eq:fm-loss}
-\end{equation}
-然而对于复杂高维分布 $p_1$，$p_t(x)$ 与 $u_t(x)$ 均难以显式写出。与去噪得分匹配的思路一致，引入条件变量 $z \sim q(z)$（如单个数据点 $z = x_1$，或端点样本对 $z = (x_0, x_1)$），先在给定 $z$ 下指定解析简单的条件概率路径 $p_t(x\mid z)$ 及生成该路径的条件速度场 $u_t(x\mid z)$，再通过积分构造边缘路径：
-\begin{equation}
-  p_t(x) = \int p_t(x\mid z)\, q(z)\dd z.
-\end{equation}
-
-\begin{theorem}[边缘速度场的条件化构造]
-  设对每个 $z$，条件速度场 $u_t(x\mid z)$ 满足连续性方程 $\partial_t p_t(x\mid z) + \nabla_x \cdot (p_t(x\mid z)u_t(x\mid z)) = 0$，则边缘概率路径 $p_t(x) = \int p_t(x\mid z)q(z)\dd z$ 由如下边缘速度场生成：
-  \begin{equation}
-    u_t(x) = \int u_t(x\mid z)\,\frac{p_t(x\mid z)\,q(z)}{p_t(x)}\dd z = \E_{q(z\mid x_t = x)}\!\left[u_t(x\mid z)\right] \qquad \big(p_t(x) > 0\big).
-    \label{eq:marginal-vel}
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  直接验证式~\eqref{eq:marginal-vel} 与 $p_t(x)$ 满足连续性方程~\eqref{eq:fm-continuity}：
-  \begin{align*}
-    \frac{\partial p_t(x)}{\partial t}
-    &= \int \frac{\partial p_t(x\mid z)}{\partial t}\, q(z)\dd z
-     = -\int \nabla_x \cdot \big(u_t(x\mid z)\, p_t(x\mid z)\big)\, q(z)\dd z \\
-    &= -\nabla_x \cdot \!\left(p_t(x)\int u_t(x\mid z)\,\frac{p_t(x\mid z)\,q(z)}{p_t(x)}\dd z\right)
-     = -\nabla_x \cdot \big(p_t(x)\, u_t(x)\big). \qedhere
-  \end{align*}
-\end{proof}
-
-\subsection{条件流匹配（CFM）的梯度等价性}
-
-定义可计算的\textbf{条件流匹配（Conditional Flow Matching，CFM）}损失：
-\begin{equation}
-  \mathcal{L}_{\mathrm{CFM}}(\theta) = \E_{t \sim \mathcal{U}[0,1],\, z \sim q(z),\, x \sim p_t(x\mid z)}\!\left[\big\|v_\theta(x, t) - u_t(x\mid z)\big\|^2\right].
-  \label{eq:cfm-loss}
-\end{equation}
-
-\begin{theorem}[FM 与 CFM 的梯度等价性]
-  $\mathcal{L}_{\mathrm{FM}}(\theta)$ 与 $\mathcal{L}_{\mathrm{CFM}}(\theta)$ 仅差一个与参数 $\theta$ 无关的常数，因此
-  \begin{equation}
-    \nabla_\theta \mathcal{L}_{\mathrm{FM}}(\theta) = \nabla_\theta \mathcal{L}_{\mathrm{CFM}}(\theta).
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  展开两式的平方项后，$\E[\|v_\theta(x, t)\|^2]$ 项相同，目标范数平方项与 $\theta$ 无关，仅需验证交叉项相等：
-  \begin{align*}
-    \E_{x\sim p_t}\!\left[v_\theta(x, t)^\top u_t(x)\right]
-    &= \int p_t(x)\, v_\theta(x, t)^\top \left(\int u_t(x\mid z)\,\frac{p_t(x\mid z)q(z)}{p_t(x)}\dd z\right)\!\mathrm{d}x \\
-    &= \iint q(z)\, p_t(x\mid z)\, v_\theta(x, t)^\top u_t(x\mid z)\dd z\dd x \\
-    &= \E_{z\sim q(z),\, x\sim p_t(x\mid z)}\!\left[v_\theta(x, t)^\top u_t(x\mid z)\right].
-  \end{align*}
-  故两损失关于 $\theta$ 的梯度一致，唯一全局最优解均为边缘速度场 $u_t(x) = \E[u_t(x\mid z)\mid x_t = x]$。 直观来看，CFM 训练时虽然每次仅喂入一对样本生成的直线速度，但均方误差回归在条件期望处取得极小值：当多条条件直线经过同一时空点 $(x, t)$ 时，神经网络自动学习所有经过该点的条件速度的分布均值，从而在不显式积分高维后验的情况下精确恢复全局边缘速度场。
-\end{proof}
-
-\subsection{高斯条件概率路径与独立线性耦合}
-
-考虑高斯条件概率路径 $p_t(x\mid z) = \N\big(x;\, \mu_t(z),\, \sigma_t(z)^2\I\big)$，其对应的仿射流映射为 $\psi_t(x_0\mid z) = \sigma_t(z)\, x_0 + \mu_t(z)$（$x_0 \sim \N(0, \I)$）。对 $t$ 求导得 $\frac{\mathrm{d}}{\mathrm{d}t}\psi_t(x_0\mid z) = \sigma'_t(z)\,x_0 + \mu'_t(z)$，代入 $x_0 = \frac{x - \mu_t(z)}{\sigma_t(z)}$ 即得一般高斯条件速度场：
-\begin{equation}
-  u_t(x\mid z) = \frac{\sigma'_t(z)}{\sigma_t(z)}\big(x - \mu_t(z)\big) + \mu'_t(z).
-  \label{eq:gaussian-cond-vel}
-\end{equation}
-
-在线性插值族中，最常用的两类构造为：
-\begin{itemize}
-  \setlength{\itemsep}{2pt}
-  \item \textbf{单端点条件路径（Lipman 等，2023）}：取 $z = x_1$，$\mu_t(x_1) = t x_1$，$\sigma_t(x_1) = 1 - (1 - \sigma_{\min})t$，此时 $x_t = \big(1 - (1 - \sigma_{\min})t\big)x_0 + t x_1$，$u_t(x_t\mid x_1) = x_1 - (1 - \sigma_{\min})x_0$。
-  \item \textbf{双端点独立线性耦合（Rectified Flow / I-CFM，$\sigma_{\min} = 0$）}：取 $z = (x_0, x_1) \sim p_0 \times p_1$，直接作线性插值：
-  \begin{equation}
-    x_t = (1 - t)\,x_0 + t\,x_1, \qquad u_t(x_t \mid x_0, x_1) = x_1 - x_0,
-    \label{eq:rectified-flow}
-  \end{equation}
-  对应的训练目标为
-  \begin{equation}
-    \mathcal{L}_{\mathrm{RF}}(\theta) = \E_{t \sim \mathcal{U}[0,1],\, x_0 \sim p_0,\, x_1 \sim p_1}\!\left[\big\|v_\theta\big((1-t)x_0 + t x_1,\, t\big) - (x_1 - x_0)\big\|^2\right].
-    \label{eq:rf-loss}
-  \end{equation}
-\end{itemize}
-
-\begin{example}[一维高斯分布间的直线流匹配]
-  设 $p_0 = \N(0, 1)$ 与 $p_1 = \N(\mu_1, \sigma_1^2)$，取独立线性插值 $x_t = (1 - t)x_0 + t x_1$。此时边缘分布为高斯分布 $p_t = \N(t\mu_1,\, (1-t)^2 + t^2\sigma_1^2)$。利用条件高斯回归，边缘速度场具有闭式表达：
-  \[
-    u_t(x) = \E[x_1 - x_0 \mid x_t = x] = \mu_1 + \frac{t\sigma_1^2 - (1 - t)}{(1 - t)^2 + t^2\sigma_1^2}\,(x - t\mu_1).
-  \]
-  尽管单个样本对的路径为直线，当 $\sigma_1 \neq 1$ 时 $u_t(x)$ 仍随 $t$ 呈现非线性调制，确保边缘方差精确沿着 $(1-t)^2 + t^2\sigma_1^2$ 演化。
-\end{example}
-
-\subsection{训练与采样流程及边缘轨迹弯曲机理}
-
-在式~\eqref{eq:rf-loss} 下，训练阶段采样 $(x_0, x_1, t)$，构造 $x_t = (1-t)x_0 + t x_1$ 并回归常向量 $x_1 - x_0$；推理阶段从 $x_0 \sim p_0$ 出发，沿 ODE $\frac{\mathrm{d}x}{\mathrm{d}t} = v_\theta(x, t)$ 从 $t = 0$ 积分至 $t = 1$（例如 Euler 格式 $x_{t+\Delta t} = x_t + \Delta t\cdot v_\theta(x_t, t)$）。
-
-需要指出的是，\textbf{采用直线条件速度 $x_1 - x_0$ 进行监督，并不意味着学得的边缘 ODE 轨迹也是直线}。在独立耦合 $p_0 \times p_1$ 下，不同样本对之间的直线路径会在中间时空点 $(x, t)$ 处相交（见图~\ref{fig:crossing-paths}）。由式~\eqref{eq:marginal-vel}，交点处的边缘速度 $u_t(x) = \E[x_1 - x_0 \mid (1-t)x_0 + t x_1 = x]$ 是所有经过该点之条件速度的条件期望。又因常微分方程解具有唯一性，不同 ODE 轨道不能相交，速度场在交点附近取平均方向相当于使粒子发生偏折并重新配对。由此产生的轨迹曲率是独立耦合流匹配仍需多步数值积分的根本原因。
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[scale=0.98, >=Stealth]
-  \begin{scope}[xshift=0cm]
-    \node[font=\small\sffamily, color=ink] at (2.0, 2.85) {独立耦合的条件直线（存在交叉）};
-    \draw[->, color=muted] (0,0) -- (4.3,0) node[right, font=\footnotesize] {$t$};
-    \node[font=\footnotesize, color=muted] at (0,-0.28) {$0$};
-    \node[font=\footnotesize, color=muted] at (4.0,-0.28) {$1$};
-    \fill[ink] (0, 2.25) circle (1.8pt) node[left, font=\footnotesize] {$x_0^{(1)}$};
-    \fill[slate] (0, 0.5) circle (1.8pt) node[left, font=\footnotesize] {$x_0^{(2)}$};
-    \fill[ink] (4.0, 0.5) circle (1.8pt) node[right, font=\footnotesize] {$x_1^{(1)}$};
-    \fill[slate] (4.0, 2.25) circle (1.8pt) node[right, font=\footnotesize] {$x_1^{(2)}$};
-    \draw[dashed, thick, color=ink] (0, 2.25) -- (4.0, 0.5);
-    \draw[dashed, thick, color=slate] (0, 0.5) -- (4.0, 2.25);
-    \fill[ink] (2.0, 1.375) circle (2.2pt);
-    \node[font=\footnotesize, color=muted] at (2.0, -0.70) {交点处边缘速度取条件期望};
-  \end{scope}
-
-  \begin{scope}[xshift=6.8cm]
-    \node[font=\small\sffamily, color=ink] at (2.0, 2.85) {边缘 ODE 轨迹（互不相交但弯曲）};
-    \draw[->, color=muted] (0,0) -- (4.3,0) node[right, font=\footnotesize] {$t$};
-    \node[font=\footnotesize, color=muted] at (0,-0.28) {$0$};
-    \node[font=\footnotesize, color=muted] at (4.0,-0.28) {$1$};
-    \fill[ink] (0, 2.25) circle (1.8pt) node[left, font=\footnotesize] {$x_0^{(1)}$};
-    \fill[slate] (0, 0.5) circle (1.8pt) node[left, font=\footnotesize] {$x_0^{(2)}$};
-    \fill[ink] (4.0, 2.25) circle (1.8pt) node[right, font=\footnotesize] {$x_1^{(2)}$};
-    \fill[slate] (4.0, 0.5) circle (1.8pt) node[right, font=\footnotesize] {$x_1^{(1)}$};
-    \draw[thick, color=ink] (0, 2.25) .. controls (1.6, 1.50) and (2.4, 1.50) .. (4.0, 2.25);
-    \draw[thick, color=slate] (0, 0.5) .. controls (1.6, 1.25) and (2.4, 1.25) .. (4.0, 0.5);
-    \node[font=\footnotesize, color=muted] at (2.0, -0.70) {轨道不交且自动重排端点};
-  \end{scope}
-\end{tikzpicture}
-\caption{条件直线交叉与边缘 ODE 轨迹弯曲的几何关系。}
-\label{fig:crossing-paths}
-\end{figure}
-
-% ====================================================================
-% LECTURE 6
-% ====================================================================
-\lesson{扩散与流的统一、最优传输、Reflow 与语音非零均值先验}
-
-\subsection{广义线性高斯路径下的四种预测目标换算}
-
-扩散模型（VP / VE 路径）与线性流匹配均属于同一类\textbf{广义线性高斯路径}（沿用流匹配记号，$x_1$ 为数据，$x_0 \sim \N(0, \I)$ 为噪声）：
-\begin{equation}
-  x_t = \alpha_t\, x_1 + \sigma_t\, x_0, \qquad t \in [0, 1],
-  \label{eq:general-linear-path}
-\end{equation}
-其中 $\alpha_t, \sigma_t$ 为光滑函数，满足 $(\alpha_0, \sigma_0) = (0, 1)$ 与 $(\alpha_1, \sigma_1) = (1, 0)$。记 $\dot{\alpha}_t = \frac{\mathrm{d}\alpha_t}{\mathrm{d}t}$、$\dot{\sigma}_t = \frac{\mathrm{d}\sigma_t}{\mathrm{d}t}$，条件速度为 $u_t = \dot{\alpha}_t x_1 + \dot{\sigma}_t x_0$。记后验期望 $\hat{x}_1 := \E[x_1\mid x_t = x]$ 与 $\hat{x}_0 := \E[x_0\mid x_t = x]$，则四个核心量满足线性关系：
-\begin{align}
-  x &= \alpha_t\,\hat{x}_1 + \sigma_t\,\hat{x}_0, \label{eq:lin-sys-1} \\
-  v_t(x) &= \E[u_t \mid x_t = x] = \dot{\alpha}_t\,\hat{x}_1 + \dot{\sigma}_t\,\hat{x}_0, \label{eq:lin-sys-2} \\
-  s_t(x) &= \nabla_x \log p_t(x) = -\frac{\hat{x}_0}{\sigma_t}. \label{eq:lin-sys-3}
-\end{align}
-
-\begin{proposition}[速度场与得分函数的仿射换算]
-  在广义线性高斯路径~\eqref{eq:general-linear-path} 下，边缘速度场 $v_t(x)$ 与边缘得分函数 $s_t(x)$ 满足
-  \begin{equation}
-    v_t(x) = \frac{\dot{\alpha}_t}{\alpha_t}\,x + \sigma_t\!\left(\frac{\dot{\alpha}_t}{\alpha_t}\sigma_t - \dot{\sigma}_t\right) s_t(x).
-    \label{eq:vel-score-general}
-  \end{equation}
-  特别地，在线性流匹配路径 $\alpha_t = t,\, \sigma_t = 1 - t$（$\dot{\alpha}_t = 1,\, \dot{\sigma}_t = -1$）下，四者换算关系简化为
-  \begin{equation}
-    v_t(x) = \frac{1}{t}\,x + \frac{1 - t}{t}\,s_t(x), \qquad
-    s_t(x) = \frac{t\,v_t(x) - x}{1 - t}, \qquad
-    \hat{x}_1 = x + (1 - t)v_t(x), \qquad
-    \hat{x}_0 = x - t\,v_t(x).
-    \label{eq:vel-score-linear}
-  \end{equation}
-\end{proposition}
-
-\begin{proof}
-  由式~\eqref{eq:lin-sys-1} 解出 $\hat{x}_1 = (x - \sigma_t\hat{x}_0)/\alpha_t$，代入式~\eqref{eq:lin-sys-2} 得
-  \[
-    v_t(x) = \frac{\dot{\alpha}_t}{\alpha_t}\,x + \left(\dot{\sigma}_t - \frac{\dot{\alpha}_t}{\alpha_t}\sigma_t\right)\hat{x}_0.
-  \]
-  再代入式~\eqref{eq:lin-sys-3} 给出的 $\hat{x}_0 = -\sigma_t s_t(x)$，即得式~\eqref{eq:vel-score-general}。取 $\alpha_t = t, \sigma_t = 1-t$，有 $\frac{\dot{\alpha}_t}{\alpha_t}\sigma_t - \dot{\sigma}_t = \frac{1-t}{t} + 1 = \frac{1}{t}$，立得式~\eqref{eq:vel-score-linear}。
-\end{proof}
-
-\begin{remark}
-  式~\eqref{eq:vel-score-general} 表明，在任意高斯插值路径下，预测数据 $\hat{x}_1$、噪声 $\hat{x}_0$、速度 $v_t$ 与得分 $s_t$ 在代数上彼此等价，仅相差已知的时间相关仿射变换；不同参数化的实际差异主要体现在均方误差损失中的隐式时间加权与端点数值条件数。
-\end{remark}
-
-\begin{table}[H]
-\centering
-\caption{线性流匹配路径 $x_t = t x_1 + (1 - t)x_0$ 下四类后验预测目标的互换关系。}
-\label{tab:linear-fm-conv}
-\renewcommand{\arraystretch}{1.30}
-\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule
-\textbf{已知量} & \textbf{边缘速度场 $v_t(x)$} & \textbf{边缘得分函数 $s_t(x)$} \\
-\midrule
-速度预测 $v_t$ & $v_t(x)$ & $\dfrac{t\,v_t(x) - x}{1 - t}$ \\
-数据预测 $\hat{x}_1$ & $\dfrac{\hat{x}_1 - x}{1 - t}$ & $\dfrac{t\,\hat{x}_1 - x}{(1 - t)^2}$ \\
-噪声预测 $\hat{x}_0$ & $\dfrac{x - \hat{x}_0}{t}$ & $-\dfrac{\hat{x}_0}{1 - t}$ \\
-得分估计 $s_t$ & $\dfrac{1}{t}\,x + \dfrac{1 - t}{t}\,s_t(x)$ & $s_t(x)$ \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{端点耦合与最优传输（OT）}
-
-为减少独立耦合造成的路径交叉与轨迹弯曲，需要优化联合耦合分布 $\pi \in \Pi(p_0, p_1)$（即以 $p_0, p_1$ 为边缘分布的联合分布），最小化二次传输代价——即 \textbf{2-Wasserstein 最优传输（OT）}问题：
-\begin{equation}
-  \pi^* = \arg\min_{\pi \in \Pi(p_0, p_1)} \E_{(x_0, x_1)\sim\pi}\!\left[\|x_1 - x_0\|^2\right].
-  \label{eq:ot-kantorovich}
-\end{equation}
-根据 Brenier 定理~\cite{villani2009ot}，当源分布 $p_0$ 绝对连续且采用二次代价时，唯一的最优传输映射 $T^*$ 可表为某凸势函数 $\phi$ 的梯度（$T^*(x_0) = \nabla\phi(x_0)$），其对应的位移插值（McCann 插值）路径互不相交且为匀速直线。若能直接按 $\pi^*$ 采样，单步 Euler 积分即可精确还原目标分布。
-
-由于高维连续分布上的全局 OT 求解不可行，Pooladian 等与 Tong 等（2023）~\cite{tong2023otcfm}提出\textbf{小批量最优传输（Minibatch OT）}：在每个大小为 $B$ 的训练批中计算成对代价矩阵 $C_{ij} = \|x_0^{(i)} - x_1^{(j)}\|^2$，通过线性指派或 Sinkhorn 算法求批内最优配对 $(x_0^{(i)}, x_1^{(\sigma^*(i))})$ 进行 CFM 训练。其局限在于：高维空间中有限批大小 $B$ 的样本覆盖非常稀疏，小批量 OT 只能部分缓解局部交叉，难以逼近全局最优传输映射。
-
-\begin{example}[两点分布的二次最优传输]
-  设 $p_0$ 与 $p_1$ 均等概率支撑于 $\{-1, +1\}$。比较两种耦合方案：平行配对 $(-1 \mapsto -1,\, +1 \mapsto +1)$ 的二次传输代价为 $0$，轨迹始终平行且不相交；交叉配对 $(-1 \mapsto +1,\, +1 \mapsto -1)$ 的传输代价为 $\frac{1}{2}(2^2 + 2^2) = 4$，两条直线在 $t = 0.5, x = 0$ 处相交。二次代价最优传输必然选择零交叉的平行配对。
-\end{example}
-
-\subsection{Rectified Flow 与 Reflow 的传输代价单调递减定理}
-
-Liu 等（2022）~\cite{liu2022rectified}利用边缘 ODE 自动解开交叉的性质，提出 \textbf{Reflow（端点重配对）}过程：
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item \textbf{1-Rectified Flow}：在独立耦合 $(x_0, x_1) \sim p_0 \times p_1$ 上训练初始速度场 $v_{\theta_1}$；
-  \item \textbf{Reflow 重配对}：采样 $z_0 \sim p_0$，沿 ODE $\frac{\mathrm{d}z_t}{\mathrm{d}t} = v_{\theta_1}(z_t, t)$ 从 $t = 0$ 积分至 $t = 1$ 得 $z_1$，形成新耦合对 $(z_0, z_1)$；
-  \item \textbf{2-Rectified Flow}：在 $(z_0, z_1)$ 上以同样的直线速度回归目标训练 $v_{\theta_2}$，并可逐轮迭代。
-\end{enumerate}
-因 ODE 保持边缘分布，重配对后的 $z_1$ 仍服从 $p_1$，且传输代价满足如下单调递减定理。
-
-\begin{theorem}[Reflow 的传输代价界]
-  设 $(z_0, z_1)$ 为由精确边缘速度场 $v_t(x) = \E[x_1 - x_0 \mid x_t = x]$ 积分得到的 ODE 端点对，则其二次传输代价满足
-  \begin{equation}
-    \E\!\left[\|z_1 - z_0\|^2\right] \le \E\!\left[\|x_1 - x_0\|^2\right],
-    \label{eq:reflow-bound}
-  \end{equation}
-  等号成立当且仅当原耦合路径几乎处处互不相交。
-\end{theorem}
-
-\begin{proof}
-  由微积分基本定理 $z_1 - z_0 = \int_0^1 v_t(z_t)\dd t$。利用范数平方 $\|\cdot\|^2$ 的凸性连续应用两次 Jensen 不等式：
-  \begin{align*}
-    \E\!\left[\|z_1 - z_0\|^2\right]
-    &= \E\!\left[\left\|\int_0^1 v_t(z_t)\dd t\right\|^2\right]
-     \le \E\!\left[\int_0^1 \|v_t(z_t)\|^2\dd t\right] \\
-    &= \int_0^1 \E_{z_t \sim p_t}\!\left[\|v_t(z_t)\|^2\right]\mathrm{d}t
-     = \int_0^1 \E_{x_t \sim p_t}\!\left[\big\|\E[x_1 - x_0 \mid x_t]\big\|^2\right]\mathrm{d}t \\
-    &\le \int_0^1 \E_{x_t \sim p_t}\!\left[\E\big[\|x_1 - x_0\|^2 \mid x_t\big]\right]\mathrm{d}t
-     = \E\!\left[\|x_1 - x_0\|^2\right].
-  \end{align*}
-  其中第三步利用了 $z_t$ 与 $x_t$ 具有相同边缘分布 $p_t$。只要存在轨迹弯曲或路径交叉，两处 Jensen 不等式中至少一处严格成立，因此每轮 Reflow 均使传输代价严格降低、轨道更趋平直。
-\end{proof}
-
-\subsection{语音增强与修复中的非零均值条件先验}
-
-在语音增强、去混响与带宽扩展等条件修复任务中，已观测到退化语音 $y$，目标是采样干净语音条件分布 $p_1(x_1 \mid y)$。流匹配不要求先验 $p_0$ 必须为零均值标准正态；若以退化观测 $y$ 为均值构造\textbf{非零均值条件先验}（如 SGMSE、FlowSE 及薛定谔桥相关方法）：
-\begin{equation}
-  x_0 \sim p_0(x_0 \mid y) = \N\!\big(y,\, \sigma_0^2 \I\big), \qquad x_t = (1 - t)\,x_0 + t\,x_1,
-  \label{eq:nonzero-prior}
-\end{equation}
-其中 $\sigma_0 > 0$ 起到关键的正则化平衡作用：若 $\sigma_0$ 过小，先验退化为确定性点质量 $\delta_y$，模型难以生成被强噪声彻底掩蔽的高频谐波细节；若 $\sigma_0$ 过大，则退化为无条件先验，丧失观测语音 $y$ 提供的强结构锚点。相比零均值先验 $\N(0, \I)$，该构造使传输距离 $\|x_1 - x_0\| \approx \|x_1 - y\|$ 大幅缩小，条件端点对天然对齐，显著降低轨迹曲率与推理步数（通常 1--5 步即可获得高质量重建，见图~\ref{fig:l6-reflow-prior}）。
-
-% ====================================================================
-% LECTURE 7
-% ====================================================================
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.96\linewidth]{figures/fig_l6_reflow_prior.pdf}
-  \caption{左：1-Rectified Flow 与 Reflow 重配对后的 2-Rectified Flow 边缘轨迹对比，重配对消除交叉后轨迹显著拉直；右：语音增强中标准先验 $\N(0, \I)$ 与非零均值条件先验 $\N(y, \sigma_0^2\I)$ 的传输距离对比。}
-  \label{fig:l6-reflow-prior}
-\end{figure}
-
-\lesson{条件生成、语音条件注入与无分类器引导（CFG）}
-
-\subsection{条件流匹配与条件注入机制}
-
-给定条件 $c$（文本、含噪语音、参考说话人音频等），条件流匹配在条件端点耦合 $(x_0, x_1)\sim \pi(x_0, x_1\mid c)$ 与线性路径 $x_t = (1-t)x_0 + t x_1$ 下最小化
-\begin{equation}
-  \mathcal{L}_{\mathrm{cond}}(\theta) = \E_{t,\, c,\, (x_0, x_1)\mid c}\!\left[\big\|v_\theta(x_t, t, c) - (x_1 - x_0)\big\|^2\right].
-\end{equation}
-网络结构中的条件注入方式取决于条件 $c$ 与状态 $x_t$ 的对齐特性（见表~\ref{tab:cond-injection}）。
-
-\begin{table}[!htbp]
-\centering
-\caption{条件生成中三类常见条件注入方式对比。}
-\label{tab:cond-injection}
-\renewcommand{\arraystretch}{1.32}\begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
-\toprule
-\textbf{注入方式} & \textbf{适用条件} & \textbf{数学形式} & \textbf{典型应用} \\
-\midrule
-通道拼接（Concat） & 逐帧或逐像素对齐的局部条件 & 沿通道维拼接 $[x_t;\, c]$ & 含噪频谱 $y$、掩码声学上下文 $(1-m)\odot x_1$ \\
-交叉注意力（Cross-Attn） & 长度不等、非对齐的序列条件 & $Q = W_Q x_t,\, K = W_K c,\, V = W_V c$ & 文本音素序列到梅尔频谱（TTS） \\
-自适应层归一化（AdaLN / FiLM） & 全局标量或向量条件 & $(1 + \gamma(t,c))\odot\mathrm{LN}(h) + \beta(t,c)$ & 时间步 $t$、说话人嵌入、全局风格向量 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-在基于 Transformer 的流匹配架构（如 DiT 与 F5-TTS~\cite{chen2024f5tts}）中，常进一步采用 \textbf{AdaLN-Zero}：在残差块输出处增设可学习门控因子 $\alpha(t, c)$，并将 $\gamma, \beta, \alpha$ 的最后一层线性投影初始化为零。训练初期每个模块近似退化为恒等残差连接，使深层网络梯度平稳传播。
-
-\subsection{掩码条件流匹配（Masked / Infilling CFM）}
-
-在语音续写、编辑与零样本语音合成（如 Voicebox、F5-TTS~\cite{chen2024f5tts}）中，需在保留部分已知声学上下文的前提下生成被掩蔽片段。引入二值时间掩码 $m \in \{0, 1\}^L$（$m_l = 1$ 为待生成帧，$m_l = 0$ 为已知上下文帧），将插值状态 $x_t$、干净上下文 $(1-m)\odot x_1$ 与文本条件 $c$ 联合输入网络，仅在掩码区域计算按掩码长度归一化的速度回归损失：
-\begin{equation}
-  \mathcal{L}_{\mathrm{mask}}(\theta) = \E_{t,\, m,\, x_0,\, x_1,\, c}\!\left[\frac{\big\|m \odot \big(v_\theta(x_t, t, (1-m)\odot x_1, c) - (x_1 - x_0)\big)\big\|^2}{\|m\|_1}\right].
-  \label{eq:masked-cfm}
-\end{equation}
-除以 $\|m\|_1$ 可消除不同掩码长度带来的梯度尺度偏差，使模型稳定学习上下文到目标片段的音色与韵律衔接。在推理阶段积分 ODE 时，每一步仅更新掩码区域 $m \odot x_t$，同时将未掩码区域保持在干净上下文的对应插值状态或直接钳位至 $(1-m)\odot x_1$，从而确保生成片段在边界处实现无缝衔接。
-
-\subsection{分类器引导（CG）与无分类器引导（CFG）}
-
-为在推理时增强生成结果与条件 $c$ 的一致性，Dhariwal 与 Nichol（2021）~\cite{dhariwal2021cg} 提出的\textbf{分类器引导（Classifier Guidance，CG）}构造锐化目标分布 $\tilde{p}_t(x\mid c) \propto p_t(x)\,p_t(c\mid x)^w$（$w > 1$），对应得分函数为
-\begin{equation}
-  \nabla_x \log \tilde{p}_t(x \mid c) = \nabla_x \log p_t(x) + w\,\nabla_x \log p_t(c \mid x).
-  \label{eq:cg-score}
-\end{equation}
-CG 需要额外训练适应各噪声尺度的分类器 $p_\phi(c\mid x_t, t)$，且分类器梯度可能引入对抗性失真。
-
-\textbf{无分类器引导（Classifier-Free Guidance，CFG；Ho 与 Salimans，2022~\cite{ho2022cfg}）}通过贝叶斯公式 $p_t(c\mid x) = \frac{p_t(x\mid c)p(c)}{p_t(x)}$ 将隐式分类器得分写为 $\nabla_x \log p_t(c\mid x) = \nabla_x \log p_t(x\mid c) - \nabla_x \log p_t(x)$，代入式~\eqref{eq:cg-score} 得
-\begin{equation}
-  \tilde{s}_t(x \mid c) = s_t(x) + w\big(s_t(x \mid c) - s_t(x)\big) = (1 - w)\,s_t(x) + w\,s_t(x \mid c).
-  \label{eq:cfg-score}
-\end{equation}
-部分文献记 $\omega = w - 1$，写作 $s_t(x\mid c) + \omega(s_t(x\mid c) - s_t(x))$，二者等价；$w = 1$ 对应标准无引导条件采样。另一方面，较大的 $w$ 相当于对后验分布做幂次锐化（$p(c\mid x)^w$），在显著提升条件对齐度与单样本保真度的同时，也会压缩条件分布的支撑集并降低生成多样性。（这与自回归语言模型中降低采样温度的效果类似：抑制低概率长尾模式，换取更集中、更符合条件约束的输出。）
-
-\begin{proposition}[CFG 在速度空间中的仿射不变性]
-  在线性高斯路径 $x_t = \alpha_t x_1 + \sigma_t x_0$ 下，式~\eqref{eq:cfg-score} 在速度空间中保持相同的线性组合形式：
-  \begin{equation}
-    \tilde{v}_t(x, t, c) = v_\theta(x, t, \varnothing) + w\big(v_\theta(x, t, c) - v_\theta(x, t, \varnothing)\big) = (1 - w)\,v_\theta(x, t, \varnothing) + w\,v_\theta(x, t, c).
-    \label{eq:cfg-vel}
-  \end{equation}
-\end{proposition}
-
-\begin{proof}
-  由式~\eqref{eq:vel-score-general}，速度场为得分的仿射函数 $v_t(x\mid c) = a_t x + b_t s_t(x\mid c)$，其中 $a_t, b_t$ 仅依赖 $t$。由于权重之和 $(1 - w) + w = 1$，仿射常数项 $a_t x$ 保持不变：
-  \[
-    (1 - w)\,v_t(x\mid \varnothing) + w\,v_t(x\mid c)
-    = a_t x + b_t\big((1 - w) s_t(x\mid \varnothing) + w s_t(x\mid c)\big)
-    = a_t x + b_t \tilde{s}_t(x\mid c). \qedhere
-  \]
-\end{proof}
-
-训练时以概率 $p_{\mathrm{uncond}}$（通常取 $10\%$ 至 $20\%$）随机将条件 $c$ 置为空占位符 $\varnothing$（条件丢弃，Condition Dropout），即可用单个网络同时估计条件与无条件速度场。
-
-\subsection{双条件引导与 CFG 标准差重缩放}
-
-当存在两类条件（如声学提示 $c_1$ 与文本 $c_2$）时，由概率链式法则 $p(c_1, c_2\mid x) = p(c_1\mid x)\,p(c_2\mid x, c_1)$ 取对数梯度，可得\textbf{双条件引导（Dual-Condition CFG）}：
-\begin{equation}
-  \tilde{v}_t = v_\theta(\varnothing, \varnothing) + w_1\big(v_\theta(c_1, \varnothing) - v_\theta(\varnothing, \varnothing)\big) + w_2\big(v_\theta(c_1, c_2) - v_\theta(c_1, \varnothing)\big),
-  \label{eq:dual-cfg}
-\end{equation}
-从而在推理期分别调节音色保持度 $w_1$ 与文本对齐度 $w_2$。
-
-当引导权重 $w$ 过大时，外推项会放大预测向量的标准差，在图像中表现为过饱和、在语音中表现为频谱失真或金属感。Lin 等（2024）~\cite{lin2024cfg}提出的 \textbf{CFG 重缩放（CFG Rescaling）}保留引导方向而将其标准差拉回条件预测的自然尺度。记 $v_{\mathrm{pos}} = v_\theta(x_t, t, c)$、$v_{\mathrm{cfg}} = v_\theta(x_t, t, \varnothing) + w\big(v_{\mathrm{pos}} - v_\theta(x_t, t, \varnothing)\big)$，计算元素级标准差 $\sigma_{\mathrm{pos}} = \std(v_{\mathrm{pos}})$ 与 $\sigma_{\mathrm{cfg}} = \std(v_{\mathrm{cfg}})$，并按比例 $\phi \in [0, 1]$（常取 $\phi \approx 0.7$）插值：
-\begin{equation}
-  v_{\mathrm{rescaled}} = v_{\mathrm{cfg}} \cdot \frac{\sigma_{\mathrm{pos}}}{\sigma_{\mathrm{cfg}}}, \qquad
-  v_{\mathrm{final}} = \phi\, v_{\mathrm{rescaled}} + (1 - \phi)\, v_{\mathrm{cfg}}.
-  \label{eq:cfg-rescale}
-\end{equation}
-
-% ====================================================================
-% LECTURE 8
-% ====================================================================
-
-\begin{figure}[H]
-  \centering
-  \begin{tikzpicture}[>=Stealth, scale=1.02]
-    % Natural std circle around origin
-    \draw[dashed, color=muted!70, line width=0.7pt] (0,0) circle (2.05cm);
-    \node[font=\footnotesize, color=muted, anchor=east] at (-1.55, 1.85) {条件预测自然尺度 $\|v_{\mathrm{pos}}\|$};
-
-    % Origin
-    \fill[ink] (0,0) circle (1.8pt) node[below left, font=\small, color=ink] {$O$};
-
-    % Vectors: v_uncond, v_pos, v_cfg, v_rescaled
-    \coordinate (V0) at (1.55, 0.35);
-    \coordinate (Vc) at (1.95, 1.12);
-    \coordinate (Vcfg) at (2.95, 2.95);
-    \coordinate (Vres) at (1.59, 1.59);
-
-    \draw[->, thick, color=muted] (0,0) -- (V0) node[right=2pt, font=\small, color=muted] {$v_\theta(\varnothing)$};
-    \draw[->, thick, color=slate] (0,0) -- (Vc) node[right=2pt, font=\small, color=slate] {$v_{\mathrm{pos}} = v_\theta(c)$};
-
-    % Extrapolation line
-    \draw[->, dashed, color=slate!80, line width=0.8pt] (V0) -- (Vcfg);
-    \node[font=\footnotesize, color=slate, right] at (2.52, 2.02) {$w\big(v_\theta(c)-v_\theta(\varnothing)\big)$};
-
-    % Overshot CFG vector
-    \draw[->, very thick, color=red!60!black] (0,0) -- (Vcfg) node[above right, font=\small, color=red!60!black] {$v_{\mathrm{cfg}}$（标准差过冲）};
-
-    % Rescaled vector along same direction
-    \draw[->, very thick, color=slate!85!black] (0,0) -- (Vres);
-    \fill[slate!85!black] (Vres) circle (2.2pt);
-    \node[above left=2pt and 4pt, font=\small, color=slate!85!black] at (Vres) {$v_{\mathrm{rescaled}}$};
-
-    % Pullback indicator
-    \draw[->, densely dotted, thick, color=ink] (2.68, 2.82) -- (1.80, 1.94);
-    \node[above left=1pt and 2pt, font=\footnotesize, color=ink] at (2.32, 2.48) {重缩放拉回};
-  \end{tikzpicture}
-  \caption{无分类器引导（CFG）的向量外推与标准差重缩放几何示意。当引导权重 $w > 1$ 时，$v_{\mathrm{cfg}}$ 沿条件差分方向外推并超出条件预测的自然尺度；重缩放保持其方向不变而将幅值拉回，缓解过饱和与频谱失真。}
-  \label{fig:l7-cfg-rescale}
-\end{figure}
-
-\begin{remark}[引导强度、重缩放与步数间的权衡]
-  在少数步（如 $4\text{--}16$ 步）ODE 求解中，过大的引导权重 $w$ 不仅放大输出幅值，还会显著增大速度场的局部曲率与 Lipschitz 常数，使低阶求解器产生数值振荡。结合 $\phi \in [0.5, 0.7]$ 的标准差重缩放与适当的高阶求解器（见第八讲），可在不牺牲条件一致性的前提下保持频谱或纹理的物理自然度。
-\end{remark}
-
-\lesson{高阶 ODE 求解、时间调度、MeanFlow 与漂移生成}
-
-\subsection{局部截断误差：Euler 法与 Heun 法}
-
-对常微分方程 $\frac{\mathrm{d}x}{\mathrm{d}t} = v(x, t)$，将精确解 $x(t + h)$ 在 $t$ 处作泰勒展开：
-\begin{equation}
-  x(t + h) = x(t) + h\, v(x(t), t) + \frac{h^2}{2}\,\frac{\mathrm{d}v}{\mathrm{d}t}\Big|_{t} + O(h^3),
-  \label{eq:ode-taylor}
-\end{equation}
-其中全导数 $\frac{\mathrm{d}v}{\mathrm{d}t} = \partial_t v + (\nabla_x v)\,v$。
-
-\textbf{一阶 Euler 法} $x_{n+1} = x_n + h\, v(x_n, t_n)$ 截断了 $O(h^2)$ 项，局部截断误差为 $O(h^2)$，累积 $O(1/h)$ 步后全局误差为 $O(h)$，每步需 1 次函数评估（1 NFE）。\textbf{二阶 Heun 法}（改进 Euler / RK2）先作 Euler 预测，再以起止点斜率均值校正：
-\begin{align}
-  \tilde{x}_{n+1} &= x_n + h\, v(x_n, t_n), \label{eq:heun-pred} \\
-  x_{n+1} &= x_n + \frac{h}{2}\Big[v(x_n, t_n) + v(\tilde{x}_{n+1}, t_{n+1})\Big]. \label{eq:heun-corr}
-\end{align}
-
-\begin{proposition}[Heun 法的收敛阶]
-  Heun 法的局部截断误差为 $O(h^3)$，全局误差为 $O(h^2)$。
-\end{proposition}
-
-\begin{proof}
-  记 $v_n := v(x_n, t_n)$。将 $v(\tilde{x}_{n+1}, t_{n+1}) = v(x_n + h v_n, t_n + h)$ 在 $(x_n, t_n)$ 处作一阶二元泰勒展开：
-  \[
-    v(\tilde{x}_{n+1}, t_{n+1}) = v_n + h\Big(\partial_t v(x_n, t_n) + \nabla_x v(x_n, t_n)\,v_n\Big) + O(h^2) = v_n + h\,\frac{\mathrm{d}v}{\mathrm{d}t}\Big|_{t_n} + O(h^2).
-  \]
-  代入校正步~\eqref{eq:heun-corr} 得
-  \[
-    x_{n+1} = x_n + h\,v_n + \frac{h^2}{2}\,\frac{\mathrm{d}v}{\mathrm{d}t}\Big|_{t_n} + O(h^3),
-  \]
-  与精确展开~\eqref{eq:ode-taylor} 匹配至 $h^2$ 阶，故局部截断误差为 $O(h^3)$，全局误差为 $O(h^2)$。
-\end{proof}
-
-
-\begin{figure}[H]
-  \centering
-  \begin{tikzpicture}[>=Stealth, scale=1.05]
-    % Axes
-    \draw[->, color=muted, line width=0.7pt] (0,0) -- (7.2,0) node[right, font=\small, color=ink] {$t$};
-    \draw[->, color=muted, line width=0.7pt] (0,0) -- (0,3.5) node[above, font=\small, color=ink] {$x(t)$};
-
-    % Ticks
-    \draw[color=muted] (1.0, 0.08) -- (1.0, -0.08) node[below, font=\small, color=ink] {$t$};
-    \draw[color=muted] (5.5, 0.08) -- (5.5, -0.08) node[below, font=\small, color=ink] {$t+h$};
-    \draw[densely dotted, color=rulegray] (5.5, 0) -- (5.5, 3.35);
-
-    % True curved trajectory
-    \draw[very thick, color=ink] (1.0, 0.7) .. controls (2.8, 1.3) and (4.2, 2.2) .. (5.5, 3.15);
-    \node[font=\footnotesize, color=ink, above left] at (3.6, 2.05) {真实 ODE 轨迹 $x(\tau)$};
-
-    % Euler tangent line from (1.0, 0.7) with initial slope
-    \coordinate (P0) at (1.0, 0.7);
-    \coordinate (Peuler) at (5.5, 1.85);
-    \coordinate (Pheun) at (5.5, 2.85);
-    \coordinate (Ptrue) at (5.5, 3.15);
-
-    \draw[->, dashed, thick, color=red!60!black] (P0) -- (Peuler);
-    \fill[red!60!black] (Peuler) circle (2.2pt) node[right, font=\small, color=red!60!black] {$\tilde{x}_{t+h}$（Euler 预测）};
-
-    % Slope arrow at Euler predicted point (steeper)
-    \draw[->, thick, color=slate!75] (Peuler) -- ++(0.9, 0.65) node[right, font=\footnotesize, color=slate!75] {$v(\tilde{x}_{t+h}, t+h)$};
-
-    % Heun averaged step
-    \draw[->, very thick, color=slate] (P0) -- (Pheun);
-    \fill[slate] (Pheun) circle (2.2pt) node[below right=0pt and 2pt, font=\small, color=slate] {$x_{t+h}$（Heun 校正）};
-
-    % True endpoint
-    \fill[ink] (Ptrue) circle (2.2pt) node[above right, font=\small, color=ink] {$x(t+h)$（真值）};
-    \fill[ink] (P0) circle (2.2pt) node[below right, font=\small, color=ink] {$x_t$};
-  \end{tikzpicture}
-  \caption{Euler 一阶切线法与 Heun 二阶预测--校正法在弯曲轨迹上的几何对比。Heun 法利用预测终点 $\tilde{x}_{t+h}$ 处的斜率与起点斜率取平均，将局部截断误差由 $O(h^2)$ 降至 $O(h^3)$。}
-  \label{fig:l8-euler-heun}
-\end{figure}
-
-\subsection{训练时间重采样与推理非均匀网格}
-
-\subsubsection{Logit-Normal 训练时间分布}
-在线性流匹配中，两端（$t \to 0$ 与 $t \to 1$）的速度场相对容易拟合，而中间时段对全局语义与结构最为关键。Esser 等（2024）~\cite{esser2024sd3} 将均匀采样 $t \sim \mathcal{U}[0,1]$ 替换为 \textbf{Logit-Normal 分布}：采样 $u \sim \N(m, s^2)$ 并令 $t = \sigma(u) = (1 + e^{-u})^{-1}$，其概率密度为
-\begin{equation}
-  \pi_{\mathrm{ln}}(t; m, s) = \frac{1}{s\sqrt{2\pi}}\,\frac{1}{t(1 - t)}\exp\!\left(-\frac{(\logit(t) - m)^2}{2s^2}\right),
-  \label{eq:logit-normal}
-\end{equation}
-其中 $\logit(t) = \log\frac{t}{1-t}$。取 $m = 0, s = 1$ 时密度呈钟形集中于 $t = 0.5$ 附近，使训练计算量更多分配给中等噪声时段。
-
-\subsubsection{Sway Sampling 推理时间网格}
-推理阶段，从先验出发的初始段（$t \approx 0$）通常轨迹曲率最大。Chen 等（2024）~\cite{chen2024f5tts} 提出的 \textbf{Sway Sampling} 将均匀网格 $u \in [0, 1]$ 映射为非均匀时间节点：
-\begin{equation}
-  t = f_{\mathrm{sway}}(u) = u + s\left(\cos\!\left(\frac{\pi}{2} u\right) - 1 + u\right), \qquad s \in \left[-1,\, \frac{2}{\pi - 2}\right].
-  \label{eq:sway-sampling}
-\end{equation}
-易核验边界条件 $f_{\mathrm{sway}}(0) = 0$、$f_{\mathrm{sway}}(1) = 1$，且导数 $f'_{\mathrm{sway}}(u) = 1 + s\big(1 - \frac{\pi}{2}\sin(\frac{\pi}{2}u)\big)$ 在参数区间内非负单调；当 $s < 0$（如 $s = -1$）时，在 $u = 0$ 处 $f'_{\mathrm{sway}}(0) = 1 + s$ 较小而在 $u = 1$ 处较大，从而在 $t \approx 0$ 附近自动加密网格点，降低少步积分误差。
-
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.96\linewidth]{figures/fig_l8_time_sampling.pdf}
-  \caption{左：训练期 Logit-Normal 时间采样密度相较均匀采样的中段聚焦效应；右：推理期 Sway Sampling 重映射曲线，当 $s < 0$ 时在 $t \to 0$ 附近分配更密步长以精细刻画初始构图与全局轮廓。}
-  \label{fig:l8-time-sampling}
-\end{figure}
-
-\subsection{区间平均速度与 MeanFlow}
-
-对于瞬时速度场 $v(z_t, t)$，大步长单步积分必然受限于轨迹曲率。Geng 等（2025）~\cite{geng2025meanflow}提出的 \textbf{MeanFlow} 直接建模任意时间区间 $[r, t]$（$r \le t$）上的\textbf{区间平均速度}：
-\begin{equation}
-  u(z_t, r, t) := \frac{1}{t - r}\int_r^t v(z_\tau, \tau)\dd\tau \qquad \Longleftrightarrow \qquad (t - r)\,u(z_t, r, t) = \int_r^t v(z_\tau, \tau)\dd\tau.
-  \label{eq:meanflow-def}
-\end{equation}
-由此，沿 ODE 轨道从 $t$ 精确移动至 $r$ 仅需单步更新 $z_r = z_t - (t - r)\,u(z_t, r, t)$。
-
-\begin{theorem}[MeanFlow 恒等式]
-  区间平均速度 $u(z_t, r, t)$ 与瞬时速度 $v(z_t, t)$ 满足微分恒等式
-  \begin{equation}
-    u(z_t, r, t) = v(z_t, t) - (t - r)\,\frac{\mathrm{d}}{\mathrm{d}t}u(z_t, r, t),
-    \label{eq:meanflow-identity}
-  \end{equation}
-  其中全导数展开为沿切向量 $(v(z_t, t),\, 0,\, 1)$ 的雅可比--向量积（JVP）：
-  \begin{equation}
-    \frac{\mathrm{d}}{\mathrm{d}t}u(z_t, r, t) = \nabla_{z_t} u(z_t, r, t)\cdot v(z_t, t) + \partial_t u(z_t, r, t).
-    \label{eq:meanflow-jvp}
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  对 $(t - r)\,u(z_t, r, t) = \int_r^t v(z_\tau, \tau)\dd\tau$ 两边关于 $t$ 求全导数，由乘积法则与微积分基本定理分别得左端 $u(z_t, r, t) + (t - r)\frac{\mathrm{d}}{\mathrm{d}t}u(z_t, r, t)$ 与右端 $v(z_t, t)$，移项即得式~\eqref{eq:meanflow-identity}。再由链式法则 $\frac{\mathrm{d}z_t}{\mathrm{d}t} = v(z_t, t)$、$\frac{\mathrm{d}r}{\mathrm{d}t} = 0$、$\frac{\mathrm{d}t}{\mathrm{d}t} = 1$ 即得式~\eqref{eq:meanflow-jvp}。
-\end{proof}
-
-训练中以条件瞬时速度 $v_{\mathrm{cond}}$ 替代未知的边缘瞬时速度 $v(z_t, t)$，借助前向模式自动微分 $\mathrm{jvp}\big(u_\theta,\allowbreak (z_t, r, t),\allowbreak (v_{\mathrm{cond}}, 0, 1)\big)$ 计算全导数，构造带停止梯度的回归损失：
-\begin{equation}
-  u_{\mathrm{tgt}} = v_{\mathrm{cond}} - (t - r)\Big(\nabla_{z_t} u_\theta \cdot v_{\mathrm{cond}} + \partial_t u_\theta\Big), \qquad
-  \mathcal{L}_{\mathrm{MF}}(\theta) = \E\!\left[\big\|u_\theta(z_t, r, t) - \sg(u_{\mathrm{tgt}})\big\|^2\right].
-  \label{eq:meanflow-loss}
-\end{equation}
-
-\begin{remark}[等时刻边界与单步采样方向]
-  当 $r = t$ 时，$t - r = 0$，式~\eqref{eq:meanflow-identity} 退化为 $u(z_t, t, t) = v(z_t, t)$，说明标准流匹配是 MeanFlow 在对角线 $r = t$ 上的边界特例。实践中以一定比例采样 $r = t$ 锚定瞬时速度，其余样本取 $r < t$ 施加区间一致性约束。
-
-  在单步采样方向上，若采用原始论文的逆向时间约定（$t=1$ 为噪声、$t=0$ 为数据），则由 $z_r = z_t - (t-r)u(z_t, r, t)$ 得单步生成 $z_0 = z_1 - u_\theta(z_1, 0, 1)$；若在正向流匹配约定（$t=0$ 为噪声、$t=1$ 为数据）下执行前向单步生成 $z_1 = z_0 + u_\theta(z_0, 0, 1)$，只需将平均速度索引在左端点 $z_r$ 上并对 $r$ 求导，对应对称恒等式 $u(z_r, r, t) = v(z_r, r) + (t - r)\frac{\mathrm{d}}{\mathrm{d}r}u(z_r, r, t)$。
-\end{remark}
-
-\algobox{算法 8.1：MeanFlow 训练（以 $t=0$ 为先验、$t=1$ 为数据）}{
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item 采样数据 $x_1 \sim p_1$、噪声 $x_0 \sim p_0$，并按预设比例采样时间对 $(r, t)$（满足 $0 \le r \le t \le 1$，其中部分样本取 $r = t$）；
-  \item 构造线性插值 $z_t = (1 - t)x_0 + t x_1$ 与条件瞬时速度 $v_{\mathrm{cond}} = x_1 - x_0$；
-  \item 通过前向模式自动微分计算 $\big(u_\theta,\, \mathrm{d}u_\theta/\mathrm{d}t\big) = \mathrm{jvp}\big(u_\theta,\, (z_t, r, t),\, (v_{\mathrm{cond}}, 0, 1)\big)$；
-  \item 构造停止梯度目标 $u_{\mathrm{tgt}} = v_{\mathrm{cond}} - (t - r)\,\mathrm{d}u_\theta/\mathrm{d}t$，并最小化 $\big\|u_\theta(z_t, r, t) - \sg(u_{\mathrm{tgt}})\big\|^2$。
-\end{enumerate}
-}
-
-\algobox{算法 8.2：MeanFlow 单步与少步（$K$-步）采样}{
-\begin{enumerate}
-  \setlength{\itemsep}{2pt}
-  \item 从先验采样 $z_0 \sim p_0$，设定时间划分 $0 = t_0 < t_1 < \cdots < t_K = 1$（单步采样取 $K = 1$）；
-  \item 对 $k = 1, \dots, K$ 依次更新：$z_{t_k} = z_{t_{k-1}} + (t_k - t_{k-1})\, u_\theta(z_{t_{k-1}}, t_{k-1}, t_k)$；
-  \item 返回最终样本 $z_1$。
-\end{enumerate}
-}
-
-\subsection{漂移生成模型（Drifting Generative Models）}
-
-不同于在推理期多步积分或对多步轨道做蒸馏的方法，Deng 等（2026）~\cite{deng2026drifting} 提出的\textbf{漂移生成模型（Drifting）}直接训练单步生成器 $x = f_\theta(\epsilon)$（$\epsilon \sim p_{\mathrm{prior}}$），将分布演化完全移至训练期：在每一步迭代中构造由真实分布 $p$ 与当前生成分布 $q = [f_\theta]_\# p_{\mathrm{prior}}$ 共同决定的漂移场 $V_{p,q}(x)$，牵引生成样本向真实分布对齐。
-
-\subsubsection{核归一化局部质心与总漂移场}
-取非负对称核 $k(x, y)$（如指数核 $\exp(-\|x-y\|/\tau)$ 或高斯核 $\exp(-\|x-y\|^2/(2\tau^2))$），定义归一化常数
-\begin{equation}
-  Z_p(x) := \E_{y^+ \sim p}\!\big[k(x, y^+)\big], \qquad
-  Z_q(x) := \E_{y^- \sim q}\!\big[k(x, y^-)\big],
-\end{equation}
-以及真实样本与生成样本在 $x$ 处的局部核加权质心
-\[\mu_p(x) := \frac{1}{Z_p(x)}\E_{y^+\sim p}\!\big[k(x, y^+) y^+\big], \qquad \mu_q(x) := \frac{1}{Z_q(x)}\E_{y^-\sim q}\!\big[k(x, y^-) y^-\big].\]
-由此分别定义真实样本吸引场 $V_p^+(x)$、生成样本排斥场 $V_q^-(x)$ 与总漂移场 $V_{p,q}(x)$（见图~\ref{fig:drifting}）：
-\begin{align}
-  V_p^+(x) &= \frac{1}{Z_p(x)}\E_{y^+\sim p}\!\big[k(x, y^+)(y^+ - x)\big] = \mu_p(x) - x, \\
-  V_q^-(x) &= \frac{1}{Z_q(x)}\E_{y^-\sim q}\!\big[k(x, y^-)(y^- - x)\big] = \mu_q(x) - x, \\
-  V_{p,q}(x) &= V_p^+(x) - V_q^-(x) = \mu_p(x) - \mu_q(x) = \frac{1}{Z_p(x)Z_q(x)}\E_{\substack{y^+\sim p\\ y^-\sim q}}\!\big[k(x, y^+)k(x, y^-)(y^+ - y^-)\big].
-  \label{eq:drifting-field}
-\end{align}
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[scale=1.0, >=Stealth]
-  \fill[algobg, draw=ink, dashed, thick] (4.3, 1.9) ellipse (1.2cm and 0.68cm);
-  \node[font=\footnotesize, color=ink] at (4.3, 2.82) {真实数据 $y^+ \sim p$};
-  \foreach \pt in {(4.6,2.1),(5.1,2.3),(5.6,2.0),(5.2,1.65),(4.7,1.75),(5.5,2.35)} {
-    \fill[ink] \pt circle (1.8pt);
-  }
-  \coordinate (mup) at (5.12, 2.02);
-
-  \fill[algobg, draw=slate, dashed, thick] (1.1, 0.65) ellipse (1.1cm and 0.60cm);
-  \node[font=\footnotesize, color=slate] at (1.1, -0.22) {生成样本 $y^- \sim q_\theta$（质心 $\mu_q$）};
-  \foreach \pt in {(0.6,0.75),(1.0,0.45),(1.5,0.7),(1.2,0.95),(0.7,0.5)} {
-    \fill[slate] \pt circle (1.8pt);
-  }
-  \coordinate (muq) at (1.05, 0.67);
-
-  \coordinate (X) at (2.05, 1.20);
-  \fill[ink] (X) circle (2.4pt) node[above left=2pt, font=\small] {$x = f_\theta(\epsilon)$};
-
-  \draw[->, thick, color=slate] (X) -- (mup);
-  \node[font=\footnotesize, color=slate, fill=white, inner sep=1.5pt] at (3.60, 1.82) {$V_p^+(x) = \mu_p - x$};
-
-  \coordinate (Vrep) at (3.05, 0.30);
-  \draw[->, thick, color=red!60!black] (X) -- (Vrep);
-  \node[below right=1pt, font=\footnotesize, color=red!60!black] at (Vrep) {$-V_q^-(x) = x - \mu_q$（排斥）};
-
-  \coordinate (Vtot) at (5.80, 1.20);
-  \draw[->, very thick, color=ink] (X) -- (Vtot);
-  \node[right=2pt, font=\footnotesize, color=ink] at (Vtot) {$V_{p,q}(x) = V_p^+ - V_q^-$};
-\end{tikzpicture}
-\caption{漂移生成模型的局部受力分解：$V_p^+(x)$ 指向真实数据局部质心，$-V_q^-(x)$ 排斥邻近生成样本以防止模式坍缩。}
-\label{fig:drifting}
-\end{figure}
-
-\subsubsection{分布匹配平衡点与高斯核下的平滑得分差}
-由式~\eqref{eq:drifting-field} 可见总漂移场关于 $(p, q)$ 反对称：$V_{p,q}(x) = -V_{q,p}(x)$。因此当生成分布与真实分布匹配（$q = p$）时，吸引力与排斥力处处抵消，达到平衡态 $V_{p,q}(x) \equiv 0$。
-
-\begin{theorem}[高斯核下的平滑得分差表示]
-  取高斯核 $k_\tau(x, y) = \exp\!\left(-\frac{\|x - y\|^2}{2\tau^2}\right)$，记 $p_\tau := p * \N(0, \tau^2\I)$ 与 $q_\tau := q * \N(0, \tau^2\I)$ 为经高斯核平滑后的密度，则
-  \begin{equation}
-    V_{p,q}(x) = \tau^2\Big(\nabla_x \log p_\tau(x) - \nabla_x \log q_\tau(x)\Big) = \tau^2\,\nabla_x \log \frac{p_\tau(x)}{q_\tau(x)}.
-    \label{eq:drifting-score-diff}
-  \end{equation}
-\end{theorem}
-
-\begin{proof}
-  由 $p_\tau(x) = (2\pi\tau^2)^{-D/2} Z_p(x)$，常数因子在对数梯度下消去：
-  \[
-    \nabla_x \log p_\tau(x) = \frac{\nabla_x Z_p(x)}{Z_p(x)} = \frac{1}{Z_p(x)}\E_{y^+\sim p}\!\left[k_\tau(x, y^+)\,\frac{y^+ - x}{\tau^2}\right] = \frac{1}{\tau^2} V_p^+(x).
-  \]
-  同理 $\nabla_x \log q_\tau(x) = \frac{1}{\tau^2} V_q^-(x)$，两式相减乘以 $\tau^2$ 即得式~\eqref{eq:drifting-score-diff}。
-\end{proof}
-
-综上，高斯核下的总漂移场正比于平滑分布对数密度比的梯度 $\nabla_x \log(p_\tau / q_\tau)$，在理论结构上与第三讲的得分匹配及平滑 KL 散度的 Wasserstein 梯度流直接相连。在实际训练中，核带宽（温度）$\tau$ 决定局部感受野尺度：较大的 $\tau$ 在早期提供跨模态的长程牵引力，较小的 $\tau$ 在后期精细对齐局部众数；同时，批内正负样本规模需足以覆盖局部邻域，通常结合多尺度核函数组合以降低梯度估计方差。
-
-\subsubsection{停止梯度回归目标与参数更新}
-训练时冻结漂移后的目标位置 $x_{\mathrm{tgt}} = \sg\big(x + V_{p,q}(x)\big)$（其中 $x = f_\theta(\epsilon)$），最小化均方回归损失：
-\begin{equation}
-  \mathcal{L}_{\mathrm{drift}}(\theta) = \E_{\epsilon \sim p_{\mathrm{prior}}}\!\left[\Big\|f_\theta(\epsilon) - \sg\big(f_\theta(\epsilon) + V_{p,q}(f_\theta(\epsilon))\big)\Big\|^2\right].
-  \label{eq:drifting-loss}
-\end{equation}
-求关于参数 $\theta$ 的梯度（$\sg(\cdot)$ 内部视为常数）：
-\begin{equation}
-  \nabla_\theta \mathcal{L}_{\mathrm{drift}}(\theta)
-  = 2\,\E_{\epsilon}\!\left[\left(\frac{\partial f_\theta(\epsilon)}{\partial \theta}\right)^{\!\top}\Big(x - \big(x + V_{p,q}(x)\big)\Big)\right]
-  = -2\,\E_{\epsilon}\!\left[\left(\frac{\partial f_\theta(\epsilon)}{\partial \theta}\right)^{\!\top} V_{p,q}(x)\right].
-  \label{eq:drifting-grad}
-\end{equation}
-沿负梯度 $-\nabla_\theta \mathcal{L}_{\mathrm{drift}}(\theta)$ 更新参数 $\theta$，即沿 $+V_{p,q}(x)$ 方向推动生成样本向真实分布靠拢；训练收敛后，推理仅需单次前向计算 $x = f_\theta(\epsilon)$（1 NFE）。
-
-% ====================================================================
-% REFERENCES
-% ====================================================================
-\clearpage
-\thispagestyle{opening}
-
-\begin{remark}[少步与单步生成三条技术路线的结构对照]
-  纵观第六至八讲，快速生成方法可归纳为三类机制：以 \textbf{Reflow} 为代表的轨迹拉直路线通过多轮端点重配对消除交叉，仍保留标准 CFM 回归形式，但需多轮训练；\textbf{MeanFlow} 将学习目标由瞬时速度推广为区间平均速度，依靠一次前向--雅可比--向量积（JVP）即可在单模型内实现任意步数（含单步）推理；\textbf{Drifting 模型}则完全脱离常微分方程积分框架，在训练期通过核平滑吸引--排斥漂移场直接驱动单步生成器匹配目标分布，推理只需单次前向传播，代价是对批内样本覆盖度与核温度参数 $\tau$ 较为敏感。
-\end{remark}
-
-\clearpage
-\phantomsection
-\addcontentsline{toc}{section}{参考文献}
+\phantomsection\pdfbookmark[1]{参考文献}{navrefs}\label{sec:refs}
 \begin{thebibliography}{99}
-\setlength{\itemsep}{3.5pt}
+\raggedright\small\linespread{1.15}\selectfont\setlength{\itemsep}{5pt}\interlinepenalty=10000
+\bibitem{kolter}
+Z.~Kolter and C.~Do.
+\href{https://cs229.stanford.edu/section/cs229-linalg.pdf}{Linear Algebra Review and Reference.}
+Stanford University, CS229, 2015.
+
+\bibitem{maleki}
+A.~Maleki and T.~Do.
+\href{https://cs229.stanford.edu/section/cs229-prob.pdf}{Review of Probability Theory.}
+Stanford University, CS229.
+
+\bibitem{weissman}
+T.~Weissman.
+\href{https://web.stanford.edu/class/ee376a/files/lecture_20.pdf}{Conditional Differential Entropy, Information Theory in Machine Learning.}
+Stanford University, EE376A, Lecture 20, 2018.
+
+\bibitem{ito-mit}
+MIT OpenCourseWare.
+\href{https://ocw.mit.edu/courses/15-070j-advanced-stochastic-processes-fall-2013/d9d7372cbf65d56aa8aa9d59ba0ab2e8_MIT15_070JF13_Lec17.pdf}{It\^o Process and Formula.}
+Advanced Stochastic Processes, Lecture 17, 2013.
 
 \bibitem{sohl2015}
 J.~Sohl-Dickstein, E.~A. Weiss, N.~Maheswaranathan, and S.~Ganguli.
-Deep Unsupervised Learning using Nonequilibrium Thermodynamics.
+\href{https://arxiv.org/abs/1503.03585}{Deep Unsupervised Learning using Nonequilibrium Thermodynamics.}
 In \emph{International Conference on Machine Learning (ICML)}, pp.~2256--2265, 2015.
-
-\bibitem{efron2011tweedie}
-B.~Efron.
-Tweedie's Formula and Selection Bias.
-\emph{Journal of the American Statistical Association}, 106(496):1602--1614, 2011.
-
-\bibitem{villani2009ot}
-C.~Villani.
-\emph{Optimal Transport: Old and New}.
-Springer, 2009.
-
-\bibitem{song2020ssm}
-Y.~Song, S.~Garg, J.~Shi, and S.~Ermon.
-Sliced Score Matching: A Scalable Approach to Density and Score Estimation.
-In \emph{Conference on Uncertainty in Artificial Intelligence (UAI)}, pp.~574--584, 2020.
-
-\bibitem{hang2023minsnr}
-T.~Hang, S.~Gu, C.~Li, J.~Bao, D.~Chen, H.~Hu, X.~Geng, and B.~Guo.
-Efficient Diffusion Training via Min-SNR Weighting Strategy.
-In \emph{IEEE/CVF International Conference on Computer Vision (ICCV)}, pp.~7441--7451, 2023.
-
-\bibitem{feller1949}
-W.~Feller.
-On the Theory of Stochastic Processes, with Particular Reference to Applications.
-In \emph{Proceedings of the Berkeley Symposium on Mathematical Statistics and Probability}, pp.~403--432, 1949.
-
-\bibitem{anderson1982}
-B.~D.~O.~Anderson.
-Reverse-Time Diffusion Equation Models.
-\emph{Stochastic Processes and their Applications}, 12(3):313--326, 1982.
-
-\bibitem{hyvarinen2005score}
-A.~Hyv\"arinen.
-Estimation of Non-Normalized Statistical Models by Score Matching.
-\emph{Journal of Machine Learning Research (JMLR)}, 6:695--709, 2005.
-
-\bibitem{vincent2011dsm}
-P.~Vincent.
-A Connection Between Score Matching and Denoising Autoencoders.
-\emph{Neural Computation}, 23(7):1661--1674, 2011.
-
-\bibitem{song2019ncsn}
-Y.~Song and S.~Ermon.
-Generative Modeling by Estimating Gradients of the Data Distribution.
-In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2019.
 
 \bibitem{ho2020ddpm}
 J.~Ho, A.~Jain, and P.~Abbeel.
-Denoising Diffusion Probabilistic Models.
+\href{https://arxiv.org/abs/2006.11239}{Denoising Diffusion Probabilistic Models.}
 In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2020.
-
-\bibitem{song2020ddim}
-J.~Song, C.~Meng, and S.~Ermon.
-Denoising Diffusion Implicit Models.
-In \emph{International Conference on Learning Representations (ICLR)}, 2021.
-
-\bibitem{song2021sde}
-Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, and B.~Poole.
-Score-Based Generative Modeling through Stochastic Differential Equations.
-In \emph{International Conference on Learning Representations (ICLR)}, 2021.
 
 \bibitem{nichol2021improved}
 A.~Q.~Nichol and P.~Dhariwal.
-Improved Denoising Diffusion Probabilistic Models.
+\href{https://arxiv.org/abs/2102.09672}{Improved Denoising Diffusion Probabilistic Models.}
 In \emph{International Conference on Machine Learning (ICML)}, 2021.
-
-\bibitem{dhariwal2021cg}
-P.~Dhariwal and A.~Nichol.
-Diffusion Models Beat GANs on Image Synthesis.
-In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2021.
-
-\bibitem{ho2022cfg}
-J.~Ho and T.~Salimans.
-Classifier-Free Diffusion Guidance.
-In \emph{NeurIPS Workshop on Deep Generative Models and Downstream Applications}, 2021.
 
 \bibitem{salimans2022progressive}
 T.~Salimans and J.~Ho.
-Progressive Distillation for Fast Sampling of Diffusion Models.
+\href{https://arxiv.org/abs/2202.00512}{Progressive Distillation for Fast Sampling of Diffusion Models.}
 In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem{hang2023minsnr}
+T.~Hang, S.~Gu, C.~Li, J.~Bao, D.~Chen, H.~Hu, X.~Geng, and B.~Guo.
+\href{https://arxiv.org/abs/2303.09556}{Efficient Diffusion Training via Min-SNR Weighting Strategy.}
+In \emph{IEEE/CVF International Conference on Computer Vision (ICCV)}, pp.~7441--7451, 2023.
+
+\bibitem{hyvarinen2005score}
+A.~Hyv\"arinen.
+\href{https://www.jmlr.org/papers/v6/hyvarinen05a.html}{Estimation of Non-Normalized Statistical Models by Score Matching.}
+\emph{Journal of Machine Learning Research (JMLR)}, 6:695--709, 2005.
+
+\bibitem{song2020ssm}
+Y.~Song, S.~Garg, J.~Shi, and S.~Ermon.
+\href{https://arxiv.org/abs/1905.07088}{Sliced Score Matching: A Scalable Approach to Density and Score Estimation.}
+In \emph{Conference on Uncertainty in Artificial Intelligence (UAI)}, pp.~574--584, 2020.
+
+\bibitem{vincent2011dsm}
+P.~Vincent.
+\href{https://doi.org/10.1162/NECO_a_00142}{A Connection Between Score Matching and Denoising Autoencoders.}
+\emph{Neural Computation}, 23(7):1661--1674, 2011.
+
+\bibitem{efron2011tweedie}
+B.~Efron.
+\href{https://doi.org/10.1198/jasa.2011.tm11181}{Tweedie's Formula and Selection Bias.}
+\emph{Journal of the American Statistical Association}, 106(496):1602--1614, 2011.
+
+\bibitem{dytso2021derivative}
+A.~Dytso, H.~V. Poor, and S.~Shamai (Shitz).
+\href{https://arxiv.org/abs/2104.01883}{A General Derivative Identity for the Conditional Mean Estimator in Gaussian Noise and Some Applications.}
+\emph{arXiv:2104.01883}, 2021.
+
+\bibitem{song2019ncsn}
+Y.~Song and S.~Ermon.
+\href{https://arxiv.org/abs/1907.05600}{Generative Modeling by Estimating Gradients of the Data Distribution.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2019.
+
+\bibitem{song2021sde}
+Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, and B.~Poole.
+\href{https://arxiv.org/abs/2011.13456}{Score-Based Generative Modeling through Stochastic Differential Equations.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{anderson1982}
+B.~D.~O.~Anderson.
+\href{https://doi.org/10.1016/0304-4149(82)90051-5}{Reverse-Time Diffusion Equation Models.}
+\emph{Stochastic Processes and their Applications}, 12(3):313--326, 1982.
+
+\bibitem{song2020ddim}
+J.~Song, C.~Meng, and S.~Ermon.
+\href{https://arxiv.org/abs/2010.02502}{Denoising Diffusion Implicit Models.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{mit-flow}
+P.~Holderrieth and E.~Erives.
+\href{https://diffusion.csail.mit.edu/2026/docs/lecture_notes.pdf}{An Introduction to Flow Matching and Diffusion Models.}
+MIT, 6.S184, 2026.
 
 \bibitem{lipman2023fm}
 Y.~Lipman, R.~T.~Q.~Chen, H.~Ben-Hamu, M.~Nickel, and M.~Le.
-Flow Matching for Generative Modeling.
-In \emph{International Conference on Learning Representations (ICLR)}, 2023.
-
-\bibitem{liu2022rectified}
-X.~Liu, C.~Gong, and Q.~Liu.
-Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow.
+\href{https://arxiv.org/abs/2210.02747}{Flow Matching for Generative Modeling.}
 In \emph{International Conference on Learning Representations (ICLR)}, 2023.
 
 \bibitem{tong2023otcfm}
 A.~Tong, K.~Fatras, N.~Malkin, G.~Huguet, Y.~Zhang, J.~Rector-Brooks, G.~Wolf, and Y.~Bengio.
-Improving and Generalizing Flow-Based Generative Models with Minibatch Optimal Transport.
+\href{https://arxiv.org/abs/2302.00482}{Improving and Generalizing Flow-Based Generative Models with Minibatch Optimal Transport.}
 \emph{Transactions on Machine Learning Research (TMLR)}, 2024.
 
-\bibitem{lin2024cfg}
-S.~Lin, B.~Liu, J.~Li, and X.~Yang.
-Common Diffusion Noise Schedules and Sample Steps are Flawed.
-In \emph{IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)}, 2024.
+\bibitem{liu2022rectified}
+X.~Liu, C.~Gong, and Q.~Liu.
+\href{https://arxiv.org/abs/2209.03003}{Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2023.
 
-\bibitem{esser2024sd3}
-P.~Esser, S.~Kulal, A.~Blattmann, R.~Entezari, J.~M\"uller, H.~Saini, Y.~Levi, D.~Lorenz, A.~Sauer, F.~Boesel, et~al.
-Scaling Rectified Flow Transformers for High-Resolution Image Synthesis.
-In \emph{International Conference on Machine Learning (ICML)}, 2024.
+\bibitem{albergo2023}
+M.~S.~Albergo, N.~M.~Boffi, and E.~Vanden-Eijnden.
+\href{https://arxiv.org/abs/2303.08797}{Stochastic Interpolants: A Unifying Framework for Flows and Diffusions.}
+\emph{arXiv:2303.08797}, 2023.
+
+\bibitem{villani2009ot}
+C.~Villani.
+\href{https://doi.org/10.1007/978-3-540-71050-9}{\emph{Optimal Transport: Old and New}.}
+Springer, 2009.
+
+\bibitem{kong2021diffwave}
+Z.~Kong, W.~Ping, J.~Huang, K.~Zhao, and B.~Catanzaro.
+\href{https://arxiv.org/abs/2009.09761}{DiffWave: A Versatile Diffusion Model for Audio Synthesis.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{chen2021wavegrad}
+N.~Chen, Y.~Zhang, H.~Zen, R.~J.~Weiss, M.~Norouzi, and W.~Chan.
+\href{https://arxiv.org/abs/2009.00713}{WaveGrad: Estimating Gradients for Waveform Generation.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2021.
+
+\bibitem{peebles2023dit}
+W.~Peebles and S.~Xie.
+\href{https://arxiv.org/abs/2212.09748}{Scalable Diffusion Models with Transformers.}
+In \emph{International Conference on Computer Vision (ICCV)}, 2023.
 
 \bibitem{chen2024f5tts}
 Y.~Chen, Z.~Niu, Z.~Ma, K.~Deng, C.~Wang, J.~Zhao, K.~Yu, and X.~Chen.
-F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching.
-\emph{arXiv preprint arXiv:2410.06885}, 2024.
+\href{https://arxiv.org/abs/2410.06885}{F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching.}
+\emph{arXiv:2410.06885}, 2024.
+
+\bibitem{dhariwal2021cg}
+P.~Dhariwal and A.~Nichol.
+\href{https://arxiv.org/abs/2105.05233}{Diffusion Models Beat GANs on Image Synthesis.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2021.
+
+\bibitem{ho2022cfg}
+J.~Ho and T.~Salimans.
+\href{https://arxiv.org/abs/2207.12598}{Classifier-Free Diffusion Guidance.}
+\emph{arXiv:2207.12598}, 2022.
+
+\bibitem{lin2024cfg}
+S.~Lin, B.~Liu, J.~Li, and X.~Yang.
+\href{https://arxiv.org/abs/2305.08891}{Common Diffusion Noise Schedules and Sample Steps are Flawed.}
+In \emph{IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)}, 2024.
+
+\bibitem{bradley2024cfg}
+A.~Bradley and P.~Nakkiran.
+\href{https://arxiv.org/abs/2408.09000}{Classifier-Free Guidance is a Predictor-Corrector.}
+\emph{arXiv:2408.09000}, 2024.
+
+\bibitem{esser2024sd3}
+P.~Esser, S.~Kulal, A.~Blattmann, R.~Entezari, J.~M\"uller, H.~Saini, Y.~Levi, D.~Lorenz, A.~Sauer, F.~Boesel, et~al.
+\href{https://arxiv.org/abs/2403.03206}{Scaling Rectified Flow Transformers for High-Resolution Image Synthesis.}
+In \emph{International Conference on Machine Learning (ICML)}, 2024.
 
 \bibitem{geng2025meanflow}
 Z.~Geng, M.~Deng, X.~Bai, J.~Z.~Kolter, and K.~He.
-Mean Flows for One-Step Generative Modeling.
-\emph{arXiv preprint arXiv:2505.13447}, 2025.
+\href{https://arxiv.org/abs/2505.13447}{Mean Flows for One-Step Generative Modeling.}
+\emph{arXiv:2505.13447}, 2025.
+
+\bibitem{li2025meanflowse}
+D.~Li, S.~Lu, H.~Pan, Z.~Zhan, Q.~Hong, and L.~Li.
+\href{https://arxiv.org/abs/2509.14858}{MeanFlowSE: One-Step Generative Speech Enhancement via Conditional Mean Flow.}
+\emph{arXiv:2509.14858}, 2025.
 
 \bibitem{deng2026drifting}
 M.~Deng, H.~Li, T.~Li, Y.~Du, and K.~He.
-Generative Modeling via Drifting.
-\emph{arXiv preprint}, 2026.
+\href{https://arxiv.org/abs/2602.04770}{Generative Modeling via Drifting.}
+\emph{arXiv:2602.04770}, 2026.
 
+\bibitem{blau2018perception}
+Y.~Blau and T.~Michaeli.
+\href{https://arxiv.org/abs/1711.06077}{The Perception-Distortion Tradeoff.}
+In \emph{IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2018.
+
+\bibitem{richter2023speech}
+J.~Richter, S.~Welker, J.-M.~Lemercier, B.~Lay, and T.~Gerkmann.
+\href{https://arxiv.org/abs/2208.05830}{Speech Enhancement and Dereverberation with Diffusion-Based Generative Models.}
+\emph{IEEE/ACM Transactions on Audio, Speech, and Language Processing}, 31:2351--2364, 2023.
+
+\bibitem{liu2023i2sb}
+G.-H.~Liu, A.~Vahdat, D.-A.~Huang, E.~Theodorou, W.~Nie, and A.~Anandkumar.
+\href{https://proceedings.mlr.press/v202/liu23ai.html}{I$^2$SB: Image-to-Image Schr\"odinger Bridge.}
+In \emph{International Conference on Machine Learning (ICML)}, pp.~22042--22062, 2023.
+
+\bibitem{wang2026bridges}
+D.~Wang, J.~Gao, T.~Lei, Y.~Hu, C.~Zhu, K.~Chen, and J.~Lu.
+\href{https://arxiv.org/abs/2602.18355}{Rethinking Flow and Diffusion Bridge Models for Speech Enhancement.}
+In \emph{AAAI Conference on Artificial Intelligence}, 2026.
+
+\bibitem{leonard2014sb}
+C.~L\'eonard.
+\href{https://arxiv.org/abs/1308.0215}{A Survey of the Schr\"odinger Problem and Some of Its Connections with Optimal Transport.}
+\emph{Discrete and Continuous Dynamical Systems}, 34(4):1533--1574, 2014.
+
+\bibitem{akyildiz2024gaussian}
+O.~D.~Akyildiz, P.~Del Moral, and J.~Miguez.
+\href{https://arxiv.org/abs/2412.18432}{Gaussian Entropic Optimal Transport: Schr\"odinger Bridges and the Sinkhorn Algorithm.}
+\emph{arXiv:2412.18432}, 2024.
+
+\bibitem{debortoli2021dsb}
+V.~De Bortoli, J.~Thornton, J.~Heng, and A.~Doucet.
+\href{https://arxiv.org/abs/2106.01357}{Diffusion Schr\"odinger Bridge with Applications to Score-Based Generative Modeling.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2021.
+
+\bibitem{shi2023dsbm}
+Y.~Shi, V.~De Bortoli, A.~Campbell, and A.~Doucet.
+\href{https://arxiv.org/abs/2303.16852}{Diffusion Schr\"odinger Bridge Matching.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+
+\bibitem{campbell2024discrete}
+A.~Campbell, J.~Yim, R.~Barzilay, T.~Rainforth, and T.~Jaakkola.
+\href{https://arxiv.org/abs/2402.04997}{Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design.}
+In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem{gat2024dfm}
+I.~Gat, T.~Remez, N.~Shaul, F.~Kreuk, R.~T.~Q.~Chen, G.~Synnaeve, Y.~Adi, and Y.~Lipman.
+\href{https://arxiv.org/abs/2407.15595}{Discrete Flow Matching.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{shi2024masked}
+J.~Shi, K.~Han, Z.~Wang, A.~Doucet, and M.~K.~Titsias.
+\href{https://arxiv.org/abs/2406.04329}{Simplified and Generalized Masked Diffusion for Discrete Data.}
+In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{yu2025repa}
+S.~Yu, S.~Kwak, H.~Jang, J.~Jeong, J.~Huang, J.~Shin, and S.~Xie.
+\href{https://arxiv.org/abs/2410.06940}{Representation Alignment for Generation: Training Diffusion Transformers Is Easier Than You Think.}
+In \emph{International Conference on Learning Representations (ICLR)}, 2025.
+
+\bibitem{barber2003info}
+D.~Barber and F.~V.~Agakov.
+\href{https://proceedings.neurips.cc/paper_files/paper/2003/hash/a6ea8471c120fe8cc35a2954c9b9c595-Abstract.html}{Information Maximization in Noisy Channels: A Variational Approach.}
+In \emph{Advances in Neural Information Processing Systems}, 2003.
+
+\bibitem{zhang2026agrepa}
+P.~Zhang, T.~Xie, M.~Yang, and L.~Liu.
+\href{https://proceedings.mlr.press/v306/zhang26gw.html}{AG-REPA: Causal Layer Selection for Representation Alignment in Audio Flow Matching.}
+In \emph{International Conference on Machine Learning (ICML)}, 2026.
 \end{thebibliography}
-
 \end{document}

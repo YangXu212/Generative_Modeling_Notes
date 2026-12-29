@@ -1,0 +1,312 @@
+% GitHub, Lecture 2. 手稿 Batch_01/03--08。角度、端点及噪声调度的比较沿用原讲义。
+\lesson{扩散模型的训练目标与采样}
+
+第一讲求出的后验均值 $\tilde\mu_k(x_k,x_0)$ 依赖于干净样本 $x_0$。训练时已知 $x_0$，可以用这个均值作标签，让网络仅根据 $x_k$ 和 $k$ 估计反向均值。本讲从极大似然估计出发，说明这一训练目标的由来，以及它如何化为噪声预测。
+
+\subsection{变分下界与逐步分解}
+
+极大似然估计（Maximum Likelihood Estimation，MLE）以最小化平均负对数似然为目标，
+\[
+ \E_{X_0\sim\pdata}[-\log p_\theta(X_0)],\qquad
+ p_\theta(x_0)=\int p_\theta(x_{0:K})\dd x_{1:K}.
+\]
+直接计算 $p_\theta(x_0)$ 需要对整条路径积分。给定 $x_0$，前向路径的密度 $Q=q(x_{1:K}\mid x_0)$ 已知，且容易从中抽样。将积分写成对 $Q$ 的期望，再对凹函数 $\log$ 应用 Jensen 不等式，得
+\begin{equation}
+ \begin{aligned}
+ \log p_\theta(x_0)
+ &=\log\int Q\,\frac{p_\theta(x_{0:K})}{Q}\dd x_{1:K}
+ =\log\E_Q\!\left[\frac{p_\theta(x_{0:K})}{Q}\right]\\
+ &\ge \E_Q\!\left[\log\frac{p_\theta(x_{0:K})}{Q}\right]
+ =:\mathcal B_\theta(x_0).
+ \end{aligned}
+ \label{eq:ddpm-bound}
+\end{equation}
+$\mathcal B_\theta$ 称为证据下界（Evidence Lower Bound，ELBO）。取 $L_{\mathrm{vb}}=-\mathcal B_\theta$，便得到负对数似然的上界。将 $p_\theta(x_{0:K})$ 分解成 $p_\theta(x_0)p_\theta(x_{1:K}\mid x_0)$，上界与原目标之差为
+\[
+ L_{\mathrm{vb}}(x_0)+\log p_\theta(x_0)
+ =\KL\!\left(q(x_{1:K}\mid x_0)\,\|\,p_\theta(x_{1:K}\mid x_0)\right).
+\]
+右端比较的是给定同一 $x_0$ 后，前向加噪过程与生成模型各自的条件路径分布。两者相同时，下界就等于对数似然。
+
+\begin{theorem}[变分目标的逐步分解]\label{thm:ddpm-bound}
+对每个 $x_0$，有
+\begin{equation}
+ -\log p_\theta(x_0)\le L_{\mathrm{vb}}(x_0)
+ =L_K+\sum_{k=2}^K L_{k-1}+L_0 ,
+ \label{eq:elbo-parts}
+\end{equation}
+三项依次对应终端先验匹配、逐步去噪与数据重构，
+\begin{align*}
+ L_K&=\KL\!\left(q(x_K\mid x_0)\,\|\,p_K(x_K)\right),\\
+ L_{k-1}&=\E_{q(x_k\mid x_0)}
+ \!\left[\KL\!\left(q(x_{k-1}\mid x_k,x_0)\,\|\,p_\theta(x_{k-1}\mid x_k)\right)\right],\\
+ L_0&=\E_{q(x_1\mid x_0)}[-\log p_\theta(x_0\mid x_1)] .
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+由式~\eqref{eq:fwd-chain} 和式~\eqref{eq:gen-chain}，取期望之前的对数密度比为
+\[
+ \log\frac{Q}{p_\theta(x_{0:K})}
+ =-\log p_K(x_K)+
+ \sum_{k=1}^K\log\frac{q(x_k\mid x_{k-1})}{p_\theta(x_{k-1}\mid x_k)}.
+\]
+和式中，分子是 $x_k$ 的条件密度，分母是 $x_{k-1}$ 的条件密度。为了比较同一变量的两个分布，对 $k\ge2$ 用贝叶斯公式~\eqref{eq:bayes-clean} 改写分子，
+\[
+ q(x_k\mid x_{k-1})=q(x_{k-1}\mid x_k,x_0)
+                      \frac{q(x_k\mid x_0)}{q(x_{k-1}\mid x_0)} .
+\]
+代入后，新添的对数项首尾相消，
+\[
+ \sum_{k=2}^K\big[\log q(x_k\mid x_0)-\log q(x_{k-1}\mid x_0)\big]
+ =\log q(x_K\mid x_0)-\log q(x_1\mid x_0).
+\]
+后一项与原和式中 $k=1$ 时的 $\log q(x_1\mid x_0)$ 抵消。于是
+\[
+ \log\frac{Q}{p_\theta(x_{0:K})}
+ =\log\frac{q(x_K\mid x_0)}{p_K(x_K)}
+ +\sum_{k=2}^K\log\frac{q(x_{k-1}\mid x_k,x_0)}{p_\theta(x_{k-1}\mid x_k)}
+ -\log p_\theta(x_0\mid x_1).
+\]
+对 $Q$ 取期望。中间第 $k$ 项只依赖 $(x_{k-1},x_k)$，故可先按 $q(x_{k-1}\mid x_k,x_0)$ 积分得到条件分布间的 KL 散度，再按 $q(x_k\mid x_0)$ 取平均，得到 $L_{k-1}$。首项与末项各只涉及一个随机变量，分别给出 $L_K$ 和 $L_0$。
+\end{proof}
+
+对固定的前向调度和先验，$L_K$ 与 $\theta$ 无关。由 $q(x_K\mid x_0)=\N(a_Kx_0,b_K^2\I)$ 及 $p_K=\N(0,\I)$，
+\[
+ L_K=\tfrac12\left[a_K^2\|x_0\|^2+d\big(b_K^2-1-\log b_K^2\big)\right].
+\]
+随 $a_K\to0$、$b_K\to1$，此项趋于零。训练所需的梯度来自其余各项。
+
+\subsection{高斯转移与反向均值回归}
+
+固定 $k\ge2$。简记已知起点的条件后验为 $q=\N(\tilde\mu_k,\tilde\beta_k\I)$，将模型的反向转移取为 $p_\theta=\N(\mu_\theta(x_k,k),\rho_k^2\I)$。DDPM 常用两种固定方差 $\rho_k^2=\tilde\beta_k$ 或 $\rho_k^2=\beta_k$，它们分别对应两种可以精确计算的情形\cite{ho2020ddpm}。
+
+若所有干净样本都相同，则 $\Cov(X_0\mid X_k)=0$，由式~\eqref{eq:reverse-var} 得反向转移的协方差为 $\tilde\beta_k\I$。若 $X_0\sim\N(0,\I)$，则各时刻仍为标准高斯，且 $\Cov(X_{k-1},X_k)=\sqrt{\alpha_k}\I$。由条件高斯公式~\eqref{pre:cond-normal}，
+\[
+ q(x_{k-1}\mid x_k)=\N(x_{k-1}\mid\sqrt{\alpha_k}x_k,(1-\alpha_k)\I),
+\]
+此时反向转移的协方差为 $\beta_k\I$。
+
+现在计算逐步去噪项中的 KL 散度。给定 $x_k,x_0$，记 $Y=X_{k-1}\sim q$。因 $Y-\tilde\mu_k$ 的均值为零，展开平方并取期望得
+\[
+ \E\|Y-\mu_\theta\|^2
+ =\E\|Y-\tilde\mu_k\|^2+\|\tilde\mu_k-\mu_\theta\|^2
+ =d\tilde\beta_k+\|\tilde\mu_k-\mu_\theta\|^2 ,
+\]
+代入 $\E_q[\log q(Y)-\log p_\theta(Y)]$，得到各向同性高斯之间的 KL 散度
+\begin{equation}
+ \KL(q\|p_\theta)
+ =\frac{\|\tilde\mu_k-\mu_\theta\|^2}{2\rho_k^2}
+ +\frac d2\left(\frac{\tilde\beta_k}{\rho_k^2}-1
+                -\log\frac{\tilde\beta_k}{\rho_k^2}\right).
+ \label{eq:kl-mean}
+\end{equation}
+只要 $\rho_k^2$ 固定，第二项就与网络参数无关。若由网络同时估计反向方差，则须保留两项\cite{nichol2021improved}。
+
+固定方差后，只需求解均值的回归问题。给定同一个 $x_k$，不同的干净样本 $x_0$ 对应不同的标签 $\tilde\mu_k(x_k,x_0)$。由定理~\ref{thm:projection}，使平均平方误差最小的预测为
+\begin{equation}
+ \begin{aligned}
+ \mu^*(x,k)
+ &=\E[\tilde\mu_k(X_k,X_0)\mid X_k=x]\\
+ &=\E\!\left[\E[X_{k-1}\mid X_k,X_0]\mid X_k=x\right]
+ =\E[X_{k-1}\mid X_k=x].
+ \end{aligned}
+ \label{eq:mu-tower}
+\end{equation}
+最后一步用了迭代期望公式。训练时用已知 $x_0$ 算出的条件后验均值作标签，网络在平方损失下的最优预测恰好是生成时所需的反向均值。
+
+\subsection{数据、噪声与速度参数化}
+
+由式~\eqref{eq:posterior-k}，$\tilde\mu_k=A_kx_k+B_kx_0$。给定 $x_k$ 和 $k$，只剩 $x_0$ 未知。根据 $x_k=a_kx_0+b_k\epsilon$，预测干净样本、噪声或下文定义的速度都能求出反向均值，但三种预测误差在变分目标中的权重不同。
+
+\textbf{数据预测}（$x_0$-prediction）以干净数据为标签，令 $\mu_\theta=A_kx_k+B_k\hat x_0$，其中 $\hat x_0=\hat x_\theta(x_k,k)$。相减时已知项消去，$\tilde\mu_k-\mu_\theta=B_k(x_0-\hat x_0)$。于是式~\eqref{eq:kl-mean} 中的均值误差项为
+\begin{equation}
+ w_k^{(x)}\|x_0-\hat x_0\|^2,\qquad
+ w_k^{(x)}=\frac{B_k^2}{2\rho_k^2}
+ =\frac{\bar\alpha_{k-1}\beta_k^2}{2\rho_k^2(1-\bar\alpha_k)^2}.
+ \label{eq:x-weight}
+\end{equation}
+
+\textbf{噪声预测}（$\epsilon$-prediction）以构造 $x_k$ 时抽取的累计噪声为标签。将 $x_0=(x_k-b_k\epsilon)/a_k$ 代入 $\tilde\mu_k$，利用 $a_k=\sqrt{\alpha_k}a_{k-1}$，得
+\[
+ \begin{aligned}
+ \tilde\mu_k
+ &=\left(A_k+\frac{B_k}{a_k}\right)x_k-\frac{B_kb_k}{a_k}\epsilon\\
+ &=\frac{\alpha_k b_{k-1}^2+\beta_k}{\sqrt{\alpha_k}\,b_k^2}x_k
+      -\frac{\beta_k}{\sqrt{\alpha_k}\,b_k}\epsilon .
+ \end{aligned}
+\]
+因 $\alpha_k b_{k-1}^2+\beta_k=\alpha_k(1-\bar\alpha_{k-1})+\beta_k=1-\bar\alpha_k=b_k^2$，上式化为
+\[
+ \tilde\mu_k=\frac{1}{\sqrt{\alpha_k}}\left(x_k-\frac{\beta_k}{b_k}\epsilon\right).
+\]
+将 $\epsilon$ 换成预测值 $\hat\epsilon=\epsilon_\theta(x_k,k)$，得到模型均值和相应的损失
+\begin{align}
+ \mu_\theta(x_k,k)
+ &=\frac{1}{\sqrt{\alpha_k}}\left(x_k-
+               \frac{\beta_k}{b_k}\epsilon_\theta(x_k,k)\right),
+ \label{eq:eps-mean}\\
+ \frac{\|\tilde\mu_k-\mu_\theta\|^2}{2\rho_k^2}
+ &=w_k^{(\epsilon)}\|\epsilon-\epsilon_\theta(x_k,k)\|^2,\qquad
+ w_k^{(\epsilon)}=\frac{\beta_k^2}{2\rho_k^2\alpha_k(1-\bar\alpha_k)} .
+ \label{eq:eps-weight}
+\end{align}
+同一个噪声估计 $\hat\epsilon$ 有两种用法。估计干净样本时，从 $x_k$ 中减去 $b_k\hat\epsilon$，再除以 $a_k$。估计前一步的条件均值时，只需减去 $\beta_k\hat\epsilon/b_k$，再除以 $\sqrt{\alpha_k}$。
+
+\textbf{速度预测}（$v$-prediction）利用了 $a_k^2+b_k^2=1$ 的几何结构\cite{salimans2022progressive}。令 $a_k=\cos\phi_k,\ b_k=\sin\phi_k$。固定一对 $(x_0,\epsilon)$，改变噪声角度 $\phi$，得到一条经过 $x_k$ 的曲线，其切向量为
+\[
+ x(\phi)=x_0\cos\phi+\epsilon\sin\phi,\qquad
+ v_k=\left.\frac{\mathrm dx}{\mathrm d\phi}\right|_{\phi_k}=-b_kx_0+a_k\epsilon .
+\]
+\begin{figure}[!htb]
+ \centering
+ \includegraphics[width=.76\linewidth]{figures/legacy/Angular_Velocity.pdf}
+ \caption{横、纵轴分别表示 $x_0$ 和 $\epsilon$ 的系数。随噪声水平增大，系数向量 $(\cos\phi,\sin\phi)$ 沿单位圆运动，绿色箭头表示其切向量。}
+ \label{fig:angle}
+\end{figure}
+
+图~\ref{fig:angle} 中的两个单位向量互相正交。以它们为行的矩阵，其逆即为转置，故
+\begin{equation}
+ \begin{pmatrix}x_k\\v_k\end{pmatrix}
+ =\begin{pmatrix}a_k&b_k\\-b_k&a_k\end{pmatrix}
+  \begin{pmatrix}x_0\\\epsilon\end{pmatrix},
+ \qquad
+ \begin{cases}
+ x_0=a_kx_k-b_kv_k,\\
+ \epsilon=b_kx_k+a_kv_k .
+ \end{cases}
+ \label{eq:v-recover}
+\end{equation}
+固定输入 $x_k$，将 $v_k$ 换成 $\hat v$，记 $\delta v=\hat v-v_k$。则 $\delta x_0=-b_k\delta v$、$\delta\epsilon=a_k\delta v$，从式~\eqref{eq:eps-weight} 得到速度预测的变分权重 $w_k^{(v)}=a_k^2 w_k^{(\epsilon)}$。
+
+这里的速度是对角度的导数。若将同一曲线按时间 $t$ 参数化，则 $\mathrm dx/\mathrm dt=\dot\phi(t)\,v$。此外，这条光滑曲线在各时刻共用同一份 $\epsilon$，前向马尔可夫链则逐步引入新噪声。两者在每个 $k$ 上都给出式~\eqref{eq:forward-k}，但跨时刻的联合分布不同。
+
+\begin{table}[!htb]
+ \centering
+ \caption{固定 $x_k$ 时三种预测误差的换算。$\delta$ 表示估计值减去真值。}
+ \label{tab:pred-targets}
+ \small\renewcommand{\arraystretch}{1.35}
+ \begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}cccl@{}}
+ \toprule
+ 网络输出 & $\delta x_0$ & $\delta\epsilon$ & 换算误差的变化\\
+ \midrule
+ $\hat x_0$ & $\delta x_0$ & $-(a_k/b_k)\delta x_0$ & 低噪声端 $b_k$ 小，噪声误差放大\\
+ $\hat\epsilon$ & $-(b_k/a_k)\delta\epsilon$ & $\delta\epsilon$ & 高噪声端 $a_k$ 小，数据误差放大\\
+ $\hat v$ & $-b_k\delta v$ & $a_k\delta v$ & 两个系数的绝对值均不超过 $1$\\
+ \bottomrule
+ \end{tabular*}
+\end{table}
+
+高噪声时，$x_k\approx\epsilon$，噪声预测误差很小也未必意味着去噪准确。由表~\ref{tab:pred-targets}，将这一误差换算成数据误差时要乘以很大的 $b_k/a_k$。速度预测避免了换算时的误差放大，但此时 $v_k\approx-x_0$，仅从几乎全是噪声的输入中预测它仍然很难。
+
+\subsection{重构项、噪声调度与损失加权}
+
+前面的 KL 推导限于 $k\ge2$。在数据端，$L_0$ 来自解码器的重构似然。对连续数据，若 $p_\theta(x_0\mid x_1)=\N(x_0\mid\mu_\theta(x_1,1),\rho_1^2\I)$ 且 $\rho_1^2>0$ 固定，由 $b_1^2=\beta_1$ 及式~\eqref{eq:eps-mean}，
+\[
+ x_0-\mu_\theta(x_1,1)
+ =\sqrt{\beta_1/\alpha_1}\,[\epsilon_\theta(x_1,1)-\epsilon].
+\]
+因而
+\begin{equation}
+ \begin{aligned}
+ L_0&=\frac{1}{2\rho_1^2}\E_{q(x_1\mid x_0)}
+                \|x_0-\mu_\theta(x_1,1)\|^2+C\\
+ &=\frac{\beta_1}{2\rho_1^2\alpha_1}
+     \E_\epsilon\|\epsilon-\epsilon_\theta(x_1,1)\|^2+C .
+ \end{aligned}
+ \label{eq:first-step}
+\end{equation}
+系数与式~\eqref{eq:eps-weight} 在 $k=1$ 时一致，训练时可以统一抽取 $k=1,\ldots,K$。这里 $\rho_1^2$ 是模型给定 $x_1$ 后的解码方差，$\tilde\beta_1=0$ 则来自已经给定 $x_0$ 的条件后验。对于量化图像，原始 DDPM 对每个量化区间积分得到解码概率\cite{ho2020ddpm}。
+
+各步的训练权重与加噪规律密切相关。对经过单位方差归一化的数据，定义信噪比（Signal-to-Noise Ratio，SNR）为
+\[
+ \SNR_k=\frac{a_k^2}{b_k^2}=\frac{\bar\alpha_k}{1-\bar\alpha_k}.
+\]
+DDPM 的线性调度取 $K=1000$，$\beta_k$ 从 $10^{-4}$ 线性增加到 $0.02$。若 $k\ge2$ 时取 $\rho_k^2=\tilde\beta_k$，式~\eqref{eq:eps-weight} 化为
+\[
+ w_k^{(\epsilon)}
+ =\frac{\beta_k^2}{2\alpha_k(1-\bar\alpha_k)}
+   \frac{1-\bar\alpha_k}{\beta_k(1-\bar\alpha_{k-1})}
+ =\frac{\beta_k}{2\alpha_k(1-\bar\alpha_{k-1})}.
+\]
+\begin{table}[!htb]
+\centering\small
+\caption{线性调度下的累计衰减与噪声预测权重。}
+\label{tab:ddpm-weights}
+\renewcommand{\arraystretch}{1.23}
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}rcccc@{}}
+\toprule
+$k$ & 新增方差 $\beta_k$ & 累计系数 $\bar\alpha_k$ & 信号幅度 $a_k$ & $w_k^{(\epsilon)}$\\
+\midrule
+1    & 0.000100 & 0.999900 & 0.99995 & 式~\eqref{eq:first-step}\\
+2    & 0.000120 & 0.999780 & 0.99989 & 0.59967\\
+100  & 0.002072 & 0.897018 & 0.94711 & 0.01027\\
+500  & 0.010040 & 0.078587 & 0.28033 & 0.00551\\
+1000 & 0.020000 & 0.00004036 & 0.00635 & 0.01020\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+表~\ref{tab:ddpm-weights} 显示，每步只加入少量噪声，经过多步累积，信号幅度仍会接近零。加噪初期，权重分母中的 $1-\bar\alpha_{k-1}$ 很小，因而同样大小的噪声预测误差在这些时间步对变分目标的影响更大。
+
+令 $\ell_k=\|\epsilon-\epsilon_\theta(x_k,k)\|^2$。均匀抽取 $k$ 后，用 $K w_k^{(\epsilon)}\ell_k$ 即可无偏估计加权和 $\sum_k w_k^{(\epsilon)}\E[\ell_k]$。Ho 等人进一步省去各步的权重，提出简化目标\cite{ho2020ddpm}
+\begin{equation}
+ L_{\mathrm{simple}}(\theta)
+ =\E_{k,X_0,\epsilon}
+ \big\|\epsilon-\epsilon_\theta(a_kX_0+b_k\epsilon,k)\big\|^2 ,
+ \qquad k\sim\mathrm{Unif}\{1,\ldots,K\}.
+ \label{eq:simple-loss}
+\end{equation}
+与变分目标相比，简化损失减轻了低噪声时刻的权重。这里的等权针对噪声预测误差。将误差改用 $x_0$ 或 $v$ 表示，由表~\ref{tab:pred-targets} 得
+\[
+ \|\delta\epsilon\|^2=\SNR_k\|\delta x_0\|^2=a_k^2\|\delta v\|^2 .
+\]
+因此，同样大小的数据误差在高信噪比端仍会受到更重的惩罚。最小信噪比加权（Min-SNR-$\gamma$）将数据误差的系数截断为 $\min(\SNR_k,\gamma)$，等价于将噪声误差乘以 $\min(1,\gamma/\SNR_k)$\cite{hang2023minsnr}。若改用等权的速度损失，则相当于将噪声误差乘以 $1/a_k^2$，提高高噪声时刻的相对权重。
+
+即使均匀抽取时间步，各种噪声水平出现的频率也取决于调度。Nichol 与 Dhariwal 提出的余弦调度\cite{nichol2021improved}先指定累计保留率，再根据相邻时刻的比值求单步方差，
+\[
+ F(r)=\cos^2\!\left(\frac{r+s}{1+s}\frac{\pi}{2}\right),\quad
+ \beta_k=\min\!\left\{1-\frac{F(k/K)}{F((k-1)/K)},\,0.999\right\},
+ \qquad s=0.008 .
+\]
+在方差上限尚未起作用时，$\bar\alpha_k=F(k/K)/F(0)$。由图~\ref{fig:ddpm-sched} 可见，线性调度下，后半段的样本大多已接近纯噪声。余弦调度使信号衰减得更慢，因而训练时能见到更多中等信噪比的样本。
+
+\begin{figure}[!htb]
+ \centering
+ \includegraphics[width=.89\linewidth]{figures/fig_l2_schedules.pdf}
+ \caption{线性调度与余弦调度的比较。横虚线表示信号与噪声的方差相等。左图中难以区分的低信噪比区间，在右图的对数尺度上仍有明显差异。}
+ \label{fig:ddpm-sched}
+\end{figure}
+
+\subsection{训练与反向采样}
+
+训练时，由 $x_0$ 可以直接按式~\eqref{eq:forward-k} 抽取任意一步的 $x_k$。生成时，各步的反向转移依赖当前样本，须从 $x_K$ 出发依次抽取 $x_{K-1},\ldots,x_0$。这种按联合分布的分解顺序逐个抽样的方法称为祖先采样（ancestral sampling）。
+
+\begin{procedure}{DDPM 的一次训练更新}
+\begin{enumerate}
+ \item 从训练集中抽取小批量数据。对每个 $x_0$ 独立抽取 $k\sim\mathrm{Unif}\{1,\ldots,K\}$ 与 $\epsilon\sim\N(0,\I)$。
+ \item 构造 $x_k=a_kx_0+b_k\epsilon$，将 $(x_k,k)$ 输入网络，得到 $\hat\epsilon=\epsilon_\theta(x_k,k)$。
+ \item 对批内各样本的 $\|\epsilon-\hat\epsilon\|^2$ 取平均，用所得损失的梯度更新参数 $\theta$。
+\end{enumerate}
+\end{procedure}
+
+\begin{procedure}{DDPM 的反向采样}
+\begin{enumerate}
+ \item 从标准高斯先验抽取 $x_K\sim\N(0,\I)$。
+ \item 依次取 $k=K,K-1,\ldots,1$。若 $k>1$，独立抽取 $\xi_k\sim\N(0,\I)$，若 $k=1$，令 $\xi_1=0$。用当前状态更新
+\begin{equation}
+ x_{k-1}=\frac{1}{\sqrt{\alpha_k}}
+ \left(x_k-\frac{\beta_k}{b_k}\epsilon_\theta(x_k,k)\right)+\rho_k\xi_k .
+ \label{eq:ddpm-step}
+\end{equation}
+ \item 返回 $x_0$。
+\end{enumerate}
+\end{procedure}
+
+式~\eqref{eq:ddpm-step} 中的两种噪声作用不同。$\epsilon_\theta$ 是从当前状态估计的累计噪声，用于确定反向均值。新抽取的 $\xi_k$ 决定样本如何在均值附近散布。原始 DDPM 采样器在最后一步直接返回重构均值\cite[算法~2]{ho2020ddpm}。若要求从式~\eqref{eq:first-step} 对应的连续高斯解码器严格抽样，则还需加上标准差为 $\rho_1$ 的随机噪声。
+
+前面已经算出，当数据服从标准正态分布时，精确反向转移为
+\[
+ X_{k-1}=\sqrt{\alpha_k}\,X_k+\sqrt{\beta_k}\,\xi_k .
+\]
+两项独立，协方差相加恰为 $\I$。若每步都只取条件均值，协方差便逐步缩小，经过 $K$ 步后仅剩 $\bar\alpha_K\I$。要让确定性采样也保持正确的分布，就必须同时调整每一步的更新量。第四讲将从密度演化方程推导这一修正。

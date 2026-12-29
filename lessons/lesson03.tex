@@ -1,0 +1,234 @@
+% GitHub, Lecture 3. 手稿 Batch_01/08、Batch_02/01--04。
+\lesson{得分匹配与朗之万动力学}
+
+把对数密度 $\log p(x)$ 对样本坐标 $x$ 求梯度，就得到分布的得分。第二讲的噪声预测与得分有直接的联系。将最优噪声预测乘以 $-1/b_k$，就得到第 $k$ 步带噪数据的得分。利用它，即使不知道密度的归一化常数，也能构造采样算法。
+
+\subsection{能量模型与得分函数}
+
+基于能量的模型（Energy-Based Model，EBM）通过能量函数 $E_\theta$ 定义概率密度
+\[
+ p_\theta(x)=Z_\theta^{-1}\exp[-E_\theta(x)],\qquad
+ Z_\theta=\int_{\R^d}\exp[-E_\theta(y)]\dd y .
+\]
+计算对数似然 $\log p_\theta(x)=-E_\theta(x)-\log Z_\theta$ 需要知道配分函数 $Z_\theta$。在高维空间里，这个归一化积分通常很难计算。若只考察固定 $\theta$ 时对数密度随位置的变化，$Z_\theta$ 就是一个常数。
+
+\begin{definition}[得分函数]
+设 $\R^d$ 上的概率密度 $p$ 可微，在 $p(x)>0$ 处定义得分（score）
+\begin{equation}
+ s(x)=\nabla_x\log p(x)=\frac{\nabla_xp(x)}{p(x)}.
+ \label{eq:score}
+\end{equation}
+梯度对样本坐标 $x$ 求取，$s(x)$ 是与样本同维的向量。在非驻点处，它指向对数密度增长最快的方向。
+\end{definition}
+
+对能量模型，$s_\theta(x)=\nabla_x\log p_\theta(x)=-\nabla_x E_\theta(x)$，求导后配分函数消失了。也可以用网络 $s_\theta\colon\R^d\to\R^d$ 直接拟合得分。以各向同性高斯分布为例，
+\[
+ p(x)=\N(x\mid m,\sigma^2\I)
+ \quad\Longrightarrow\quad
+ s(x)=-\frac{x-m}{\sigma^2}.
+\]
+离中心 $m$ 越远，得分的模越大，方向始终朝向 $m$。这一公式稍后可以直接用来构造训练标签。
+
+\subsection{显式匹配与隐式匹配}
+
+设 $p$ 为待学习的正密度。显式得分匹配（Explicit Score Matching，ESM）用均方误差度量网络输出与真实得分之间的差异，
+\[
+ L_{\mathrm{ESM}}=\tfrac12\E_p\|s_\theta(X)-s(X)\|^2.
+\]
+训练集提供了样本 $X$，却没有相应的得分 $s(X)$。展开平方后，$\E_p\|s\|^2$ 与网络参数无关，只有交叉项 $-\E_p[s_\theta^\top s]$ 仍需处理。Hyv\"arinen 利用分部积分，将其中的导数从数据密度转移到网络输出上，得到隐式得分匹配（Implicit Score Matching，ISM）\cite{hyvarinen2005score}。
+
+\begin{theorem}[Hyv\"arinen 恒等式]
+设 $p$ 与 $s_\theta$ 连续可微，下面各项期望有限。对每个坐标 $x_i$ 积分时，若 $p(x)s_{\theta,i}(x)$ 在两端均趋于零，则
+\begin{equation}
+ L_{\mathrm{ESM}}
+ =\underbrace{\E_p\left[\tfrac12\|s_\theta(X)\|^2
+                         +\nabla\cdot s_\theta(X)\right]}_{L_{\mathrm{ISM}}}
+  +\tfrac12\E_p\|s(X)\|^2 .
+ \label{eq:hyv}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+由 $p\,s=\nabla p$，固定其余坐标，对 $x_i$ 作分部积分，
+\[
+ -\int_{\R}s_{\theta,i}(x)\,\partial_i p(x)\dd x_i
+ =-\left[s_{\theta,i}(x)p(x)\right]_{-\infty}^{+\infty}
+  +\int_{\R}p(x)\,\partial_i s_{\theta,i}(x)\dd x_i .
+\]
+边界项为零。对其余坐标积分，再对 $i$ 求和，得到
+\[
+ -\E_p[s_\theta(X)^\top s(X)]
+ =\E_p\!\left[\sum_{i=1}^d\partial_i s_{\theta,i}(X)\right]
+ =\E_p[\nabla\cdot s_\theta(X)].
+\]
+代入平方展开式即得结论。
+\end{proof}
+
+隐式目标已可由样本计算，但散度是雅可比矩阵的迹，逐项求取在高维空间中代价较大。切片得分匹配（Sliced Score Matching，SSM）\cite{song2020ssm} 沿随机方向投影。若 $\E_v[vv^\top]=\I$，对 $J=D_xs_\theta(x)$ 有
+\[
+ \E_v[v^\top Jv]=\tr(J\E_v[vv^\top])=\tr J .
+\]
+这样可用少量随机方向估计散度。若目标是学习带噪数据的得分，还可以直接利用加噪过程构造训练标签，连网络对输入的导数也无须计算。
+
+\subsection{去噪得分匹配与边缘得分}
+
+固定噪声水平 $t$，令 $X_t=aX_0+b\epsilon$，其中 $a=a(t)>0,\ b=b(t)>0$，$\epsilon\sim\N(0,\I)$ 独立于 $X_0$。取 $a=1$ 得到加性高斯噪声，取 $a=a_k,b=b_k$ 则得到 DDPM 第 $k$ 步的加噪分布。给定 $x_0$ 的条件密度和对 $x_0$ 取平均后的边缘密度分别为
+\[
+ q_t(x\mid x_0)=\N(x\mid ax_0,b^2\I),\qquad
+ p_t(x)=\int q_t(x\mid x_0)\pdata(x_0)\dd x_0 .
+\]
+若原数据服从离散分布，只需把积分换成求和。由于每个高斯分量都有正方差，$p_t$ 仍处处光滑且严格为正。
+
+对每一对训练样本 $(x_0,x_t)$，\textbf{条件得分}可以由加噪时抽取的 $\epsilon$ 直接算出
+\begin{equation}
+ \nabla_{x_t}\log q_t(x_t\mid x_0)
+ =-\frac{x_t-ax_0}{b^2}=-\frac{\epsilon}{b}.
+ \label{eq:conditional-score}
+\end{equation}
+采样时只知道 $X_t=x$，需要的是带噪数据的\textbf{边缘得分} $s_t(x)=\nabla_x\log p_t(x)$。同一个 $x$ 可能来自不同的 $x_0$。把相应的条件得分按各个 $x_0$ 的后验概率加权平均，就得到边缘得分。
+
+\begin{theorem}[边缘得分的后验平均公式]\label{thm:dsm}
+记 $U=\nabla_{X_t}\log q_t(X_t\mid X_0)$，则
+\begin{equation}
+ s_t(x)=\E[U\mid X_t=x]=-\frac{1}{b}\E[\epsilon\mid X_t=x].
+ \label{eq:dsm-projection}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+对边缘密度求导，利用 $\nabla_x q_t(x\mid x_0)=q_t(x\mid x_0)\nabla_x\log q_t(x\mid x_0)$，得
+\[
+ \begin{aligned}
+ \nabla_x\log p_t(x)
+ &=\frac{1}{p_t(x)}\int \pdata(x_0)\,\nabla_x q_t(x\mid x_0)\dd x_0\\
+ &=\int\underbrace{\frac{q_t(x\mid x_0)\pdata(x_0)}{p_t(x)}}_{p_{X_0\mid X_t}(x_0\mid x)}
+                  \nabla_x\log q_t(x\mid x_0)\dd x_0 .
+ \end{aligned}
+\]
+由贝叶斯公式，积分中的权重是给定 $X_t=x$ 时 $X_0$ 的后验密度。代入式~\eqref{eq:conditional-score} 即得结论。
+\end{proof}
+
+去噪得分匹配（Denoising Score Matching，DSM）\cite{vincent2011dsm} 直接回归条件得分 $U$。将 $s_\theta-U$ 分解为 $(s_\theta-s_t)+(s_t-U)$。给定 $X_t$，第一项已确定，第二项的条件均值为零，故平方展开的交叉项在取期望后消失。于是
+\begin{equation}
+ \begin{aligned}
+ L_{\mathrm{DSM}}(\theta,t)
+ &=\tfrac12\E\left\|s_\theta(aX_0+b\epsilon,t)+\frac{\epsilon}{b}\right\|^2\\
+ &=\tfrac12\E\|s_\theta(X_t,t)-s_t(X_t)\|^2
+   +\tfrac12\E\|U-s_t(X_t)\|^2 .
+ \end{aligned}
+ \label{eq:dsm-loss}
+\end{equation}
+最后一项与 $\theta$ 无关。因而用 $-\epsilon/b$ 作训练标签，与直接拟合未知的边缘得分 $s_t$ 有相同的期望损失梯度。
+
+\subsection{Tweedie 公式与最优去噪估计}
+
+将 $U=-(X_t-aX_0)/b^2$ 代入式~\eqref{eq:dsm-projection}，对 $X_0$ 取条件期望，得
+\[
+ s_t(x)=-\frac{x-a\,\E[X_0\mid X_t=x]}{b^2}.
+\]
+由定理~\ref{thm:projection}，平方损失下干净样本的最小均方误差（Minimum Mean Squared Error，MMSE）估计就是后验均值。由上式解出这个均值，即得高斯观测下的 Tweedie 公式\cite{efron2011tweedie}
+\begin{equation}
+ m_t(x):=\E[X_0\mid X_t=x]=\frac{x+b^2s_t(x)}{a}.
+ \label{eq:tweedie}
+\end{equation}
+当 $a=1$ 时，$b^2s_t(x)$ 恰是把观测修正为后验均值所需的位移。若 $a<1$，观测中的信号还经过了衰减，故修正以后要除以 $a$。
+
+若 $X_0$ 从训练集 $\{y_1,\ldots,y_N\}$ 中等概率抽取，贝叶斯公式给出
+\[
+ m_t(x)=\sum_{j=1}^N w_j(x)y_j,\qquad
+ w_j(x)=\frac{\exp[-\|x-ay_j\|^2/(2b^2)]}
+ {\sum_i\exp[-\|x-ay_i\|^2/(2b^2)]}.
+\]
+权重 $w_j(x)$ 是观测到 $x$ 后，第 $j$ 个样本的后验概率。去噪估计取所有样本的加权平均，后验采样则按这些概率抽取一个样本。观测 $x$ 发生微小变化时，各个权重也会随之改变。去噪估计 $m_t(x)$ 对这种变化的敏感程度由后验协方差决定\cite{dytso2021derivative}。
+
+\begin{corollary}[去噪估计的导数与后验协方差]
+记 $Dm_t$ 为去噪估计对输入的雅可比矩阵，即第 $i,j$ 项为 $\partial m_{t,i}/\partial x_j$。在上述高斯观测模型中，
+\begin{equation}
+ Dm_t(x)=\frac{a}{b^2}\Cov(X_0\mid X_t=x)
+       =\frac{1}{a}\big(\I+b^2\nabla^2\log p_t(x)\big).
+ \label{eq:tweedie-cov}
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+以一维为例，用上面的后验概率写出 $m_t(x)=\sum_jw_j(x)y_j$。对权重求导，由式~\eqref{eq:conditional-score} 和式~\eqref{eq:tweedie}，
+\[
+ w_j'(x)=w_j(x)\left[-\frac{x-ay_j}{b^2}-s_t(x)\right]
+        =\frac{a}{b^2}w_j(x)\big(y_j-m_t(x)\big).
+\]
+于是 $m_t'(x)=\tfrac{a}{b^2}\big(\sum_jw_j(x)y_j^2-m_t(x)^2\big)$，括号里正是后验方差。若干净样本连续，把求和换成积分即可。多维时逐个坐标求导，方差换成协方差矩阵。对式~\eqref{eq:tweedie} 右端求导即得第二个等号。
+\end{proof}
+
+令 $s_\theta(x,t)=-\epsilon_\theta(x,t)/b(t)$。由式~\eqref{eq:dsm-loss}，
+\[
+ 2b(t)^2 L_{\mathrm{DSM}}(\theta,t)
+ =\E\|\epsilon_\theta(X_t,t)-\epsilon\|^2 .
+\]
+取离散时刻 $k$，令 $b(t)=b_k$，再对 $k$ 均匀平均，右端即为 DDPM 的简化损失。将 $\epsilon_\theta=-b_k s_\theta$ 代入式~\eqref{eq:eps-mean}，反向均值可写成
+\begin{equation}
+ \mu_\theta(x,k)
+ =\frac{x+\beta_k s_\theta(x,k)}{\sqrt{\alpha_k}} .
+ \label{eq:score-reverse}
+\end{equation}
+若得分准确，这正是 $\E[X_{k-1}\mid X_k=x]$。事实上，把式~\eqref{eq:vp-step} 看作对 $X_{k-1}$ 的一次观测，在 Tweedie 公式中用 $\sqrt{\alpha_k}$ 和 $\sqrt{\beta_k}$ 代替 $a,b$，立即得到同一结论。
+
+\subsection{朗之万动力学与多尺度采样}
+
+沿得分方向反复做梯度上升，样本会逐渐聚集在密度峰附近。为了让样本在峰周围也按目标密度分布，朗之万动力学（Langevin dynamics）在每一步加入高斯扰动。记 $s=\nabla\log p$，取步长 $h>0$，其离散更新为
+\begin{equation}
+ x^{(m+1)}=x^{(m)}+\tfrac h2\,s(x^{(m)})+\sqrt h\,\xi_m,\qquad
+ \xi_m\sim\N(0,\I),
+ \label{eq:langevin}
+\end{equation}
+各步噪声相互独立，也独立于初值。以一维标准高斯为例，$s(x)=-x$。记 $V_m$ 为第 $m$ 步的方差，则
+\[
+ x^{(m+1)}=(1-h/2)x^{(m)}+\sqrt h\,\xi_m,\qquad
+ V_{m+1}=(1-h/2)^2V_m+h .
+\]
+若 $V_m=1$，则 $V_{m+1}=1+h^2/4$。随机扰动在一阶上补足了漂移造成的方差损失。解递推式可知，当 $0<h<4$ 时，极限方差为 $1/(1-h/4)$。减小步长可减小这部分离散误差。
+
+当目标密度有两个相距很远的峰时，朗之万采样很难在有限步内从一个峰越过低密度区域到达另一个峰。结果是，两峰附近的样本比例主要取决于初始分布。
+
+设两峰的密度分别为 $p_1,p_2$，总密度为 $p=\pi p_1+(1-\pi)p_2$。令 $s_i=\nabla\log p_i$，对混合密度求导可得
+\[
+ \nabla\log p(x)=\omega(x)s_1(x)+(1-\omega(x))s_2(x),\qquad
+ \omega(x)=\frac{\pi p_1(x)}{\pi p_1(x)+(1-\pi)p_2(x)}.
+\]
+$\omega(x)$ 是给定 $x$ 后样本来自第一个分量的概率。在第一个峰附近，若第二个分量对密度及其梯度的贡献均可忽略，就有 $\nabla\log p\approx s_1$。此时局部得分几乎不随混合比例 $\pi$ 改变。
+
+加入较强的高斯噪声后，两个峰变宽，重叠区域增大，得分在更大范围内反映出混合比例，样本也更容易在两峰间移动。因此可以先在平滑后的分布上采样，再逐渐减小噪声，见图~\ref{fig:ld-anneal}。
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=.92\linewidth]{figures/fig_l3_score_langevin.pdf}
+ \caption{双峰密度与得分方向。右图的底色表示经高斯噪声平滑后的密度，曲线是一条逐级降低噪声的采样轨迹。}
+ \label{fig:ld-anneal}
+\end{figure}
+
+\newpage
+Song 与 Ermon\cite{song2019ncsn} 采用一组递减的噪声尺度 $\sigma_1>\cdots>\sigma_L>0$，用同一个噪声条件得分网络（Noise Conditional Score Network，NCSN）估计各尺度下 $X_0+\sigma_i\epsilon$ 的得分。噪声越小，条件得分标签 $-\epsilon/\sigma_i$ 的幅度越大。将每层的平方损失乘以 $\sigma_i^2$，相当于先把预测和标签同时乘以 $\sigma_i$。这样，各层的标签都变成了 $-\epsilon$，训练目标为
+\[
+ \frac{1}{2L}\sum_{i=1}^L \sigma_i^2\,
+ \E\left\|s_\theta(X_0+\sigma_i\epsilon,\sigma_i)+\frac{\epsilon}{\sigma_i}\right\|^2 .
+\]
+
+\begin{procedure}{退火朗之万采样}
+\begin{enumerate}
+ \item 从覆盖数据范围的宽分布抽取初值 $x$。给定最小噪声尺度下的步长 $h_L$ 和每层迭代次数 $M$。
+ \item 对 $i=1,\ldots,L$，令 $h_i=h_L(\sigma_i/\sigma_L)^2$，在当前尺度上重复 $M$ 次
+ \[
+ x\gets x+\tfrac{h_i}{2}s_\theta(x,\sigma_i)+\sqrt{h_i}\,\xi,\qquad
+ \xi\sim\N(0,\I)\ \text{每次独立抽取}.
+ \]
+ \item 将本层的终点作为下一层初值，完成最后一层后返回 $x$。
+\end{enumerate}
+\end{procedure}
+
+训练时的权重决定每个尺度对损失的贡献，采样时的步长则决定每次迭代走多远。以条件得分 $-\epsilon/\sigma_i$ 估计得分的典型大小，则在单个坐标上，
+\[
+ \text{漂移量的大小}\sim h_i/\sigma_i,\qquad
+ \text{随机扰动的标准差}=\sqrt{h_i}.
+\]
+若步长固定，随着 $\sigma_i$ 减小，漂移相对于随机扰动会越来越强。取 $h_i\propto\sigma_i^2$，两项的典型大小就都与 $\sigma_i$ 成正比。这样，大噪声阶段允许样本在更大范围内移动，小噪声阶段则在峰附近作细致调整。
+
+退火采样在每一层固定噪声尺度，反复调整样本。DDPM 则在每次更新后进入下一个噪声水平。把时间间隔取得足够小，便可以用连续时间的随机过程研究这两类更新与分布演化之间的关系。

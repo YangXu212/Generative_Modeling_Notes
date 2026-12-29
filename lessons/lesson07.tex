@@ -1,0 +1,257 @@
+% 手稿 Batch_02 第 16 至 19 页。
+\lesson{条件生成与无分类器引导}
+
+条件生成的目标是从 $\pdata(x_0\mid c)$ 抽取样本。条件 $c$ 可以是类别、文本，也可以是一段已知的上下文。即使给定了相同的条件，符合要求的样本往往仍有许多种。
+
+除了用条件确定起始分布，还可以用它调整样本在生成过程中的速度。对同一个带噪样本，分别给出和隐去条件，让网络各预测一次速度。两次预测之差反映了条件对当前运动的影响。无分类器引导利用这个差值来调节条件的作用。
+
+\subsection{条件概率路径与网络输入}
+
+从数据集抽取 $(x_0,c)$，独立抽取 $\epsilon\sim\N(0,\I)$。沿第五讲的高斯插值构造样本及其速度标签，
+\[
+ z_\tau=\alpha_\tau x_0+\sigma_\tau\epsilon,\qquad
+ v_\tau=\dot\alpha_\tau x_0+\dot\sigma_\tau\epsilon .
+\]
+固定 $c$，按 $\pdata(x_0\mid c)$ 对各条条件路径求平均，得到
+\begin{equation}
+ p_\tau(z\mid c)=\int \N(z;\alpha_\tau x_0,\sigma_\tau^2\I)\,
+                         \pdata(x_0\mid c)\dd x_0,\qquad \sigma_\tau>0 .
+ \label{eq:cond-path}
+\end{equation}
+起点处 $\alpha_0=0,\ \sigma_0=1$，各类样本都服从标准正态分布。随着 $\tau$ 趋近 $1$，$\alpha_\tau$ 趋于 $1$，$\sigma_\tau$ 趋于 $0$，各条概率路径分别到达相应的条件分布。
+
+\begin{proposition}[给定条件的得分与速度]
+高斯噪声与 $(x_0,c)$ 独立时，在 $0<\tau<1$ 且 $\sigma_\tau>0$ 处，条件得分与条件流匹配的最优速度分别为
+\begin{align}
+ s_\tau^c(z)&=\nabla_z\log p_\tau(z\mid c)
+      =-\sigma_\tau^{-1}\E[\epsilon\mid z_\tau=z,c],\label{eq:cond-score}\\
+ u_\tau^c(z)&=\E[v_\tau\mid z_\tau=z,c].\label{eq:cond-u}
+\end{align}
+\end{proposition}
+\begin{proof}
+对式~\eqref{eq:cond-path} 求梯度并除以 $p_\tau(z\mid c)$。高斯因子与 $\pdata(x_0\mid c)$ 的乘积除以这一分母，正好是后验密度 $p_\tau(x_0\mid z,c)$，故
+\[
+ s_\tau^c(z)=\int -\frac{z-\alpha_\tau x_0}{\sigma_\tau^2}
+                    p_\tau(x_0\mid z,c)\dd x_0 .
+\]
+由 $z-\alpha_\tau x_0=\sigma_\tau\epsilon$ 得第一式。对速度场，训练损失为
+\[
+ \mathcal L_{\rm cond}=\E\|u_\theta(z_\tau,\tau,c)-v_\tau\|^2 .
+\]
+固定网络输入 $(z,\tau,c)$，使平方误差最小的预测即为标签的条件均值，得到第二式。
+\end{proof}
+
+在条件流匹配中，$x_0$ 用来构造训练标签，生成时并不知道它的取值。这里的 $c$ 则在训练和生成时都已知。给定 $c$ 时，网络只需在符合该条件的样本中估计平均速度。隐去 $c$ 后，还须对各种可能的条件取平均。若 $c$ 是离散变量，则
+\begin{equation}
+ u_\tau(z)=\sum_c p_\tau(c\mid z)\,u_\tau^c(z).
+ \label{eq:cond-tower}
+\end{equation}
+各条件的权重取决于当前位置 $z$。若给定 $z$ 后，某一类的后验概率接近 $1$，无条件速度就接近这一类的条件速度。同样的关系也适用于得分。
+
+把条件送入网络时，关键在于 $c$ 与 $z_\tau$ 的位置能否一一对应。设当前序列有 $L$ 帧，每帧 $D$ 个通道，$H$ 为网络的中间特征。常用方式见表~\ref{tab:cond-injection}。
+
+\begin{table}[!htb]
+\centering
+\caption{条件信息与序列位置的对应关系。}
+\label{tab:cond-injection}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+条件类型 & 注入方式 & 网络中的计算\\
+\midrule
+逐帧对齐的特征 & 通道拼接 & 在每帧的 $D$ 个通道后追加该帧条件特征\\
+全局风格、时间步 & 通道调制 & 各帧共用由条件决定的缩放与平移参数\\
+长度不同的序列 & 交叉注意力 & 每个输出位置对条件序列分别计算权重\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+例如，频谱与波形的时间分辨率不同，但每帧频谱对应的采样区间已知。把条件特征上采样到波形的长度后，沿通道维拼接即可\cite{kong2021diffwave,chen2021wavegrad}。若记对齐后的特征为 $H_c\in\R^{L\times D_c}$，则 $[z_\tau,H_c]\in\R^{L\times(D+D_c)}$。第六讲还用对齐特征确定起点均值，此时条件直接参与了初始分布的构造。
+
+全局条件可通过\textbf{自适应层归一化}（Adaptive Layer Normalization，AdaLN）调节隐向量 $h$，
+\[
+ \operatorname{AdaLN}(h;\tau,c)
+ =\bigl[1+g(\tau,c)\bigr]\odot\operatorname{LayerNorm}(h)+b(\tau,c).
+\]
+其中 $\odot$ 表示逐元素相乘。若在残差分支的输出端再乘以门控向量，并把生成缩放量、平移量和门控向量的末层参数初始化为零，残差块初始时恰为恒等映射。这就是 AdaLN-Zero 的做法\cite{peebles2023dit}。
+
+文本中每个字的持续时间往往事先未知。设 $C$ 为长度 $L_c$ 的文本特征，\textbf{交叉注意力}（cross-attention）用信号特征产生查询，用文本特征产生键和值，
+\[
+ Q=HW_Q,\qquad K=CW_K,\qquad V=CW_V,\qquad
+ H'=\operatorname{softmax}\!\left(QK^\top/\sqrt{d_k}\right)V .
+\]
+$d_k$ 为键的维数。权重矩阵的大小为 $L\times L_c$，逐行归一化后，第 $\ell$ 行表示第 $\ell$ 帧对各文本位置的注意力分配。
+
+\subsection{已知上下文的掩码补全}
+
+续写和局部编辑中，已知片段既提供上下文，又要求原样保留。设 $M_\ell=1$ 表示第 $\ell$ 帧待生成，$M_\ell=0$ 表示已知，各通道共用同一掩码。记 $y=(1-M)\odot x_0$。一种直接的做法是固定已知部分，只在缺失部分构造直线插值，
+\[
+ z_\tau=y+M\odot\big[(1-\tau)\epsilon+\tau x_0\big],\qquad
+ \dot z_\tau=M\odot(x_0-\epsilon).
+\]
+网络读入 $[z_\tau,y,M]$ 以及时间和其他条件。显式给出 $M$ 可以区分原有的零值与遮挡后填入的零值。记预测速度为 $\hat v$，用 $i,\ell,j$ 分别标记样本、帧和通道，则掩码区域的平均平方损失为
+\begin{equation}
+ \mathcal L_{\rm fill}=
+ \frac{\sum_{i,\ell,j}M_{i\ell}
+ [\hat v_{i\ell j}-(x_0-\epsilon)_{i\ell j}]^2}
+ {D\sum_{i,\ell}M_{i\ell}} .
+ \label{eq:cond-mask}
+\end{equation}
+分母为这批样本中待预测的标量总数。按此归一化，即使各批次遮挡长度不同，每个待生成分量在批内也具有相同权重。
+
+采样从 $z_0=y+M\odot\epsilon$ 开始，每一步只在 $M=1$ 处累加位移，故 $(1-M)\odot z_\tau=y$ 始终成立。做续写时，把参考片段放在序列开头，将后续位置全部遮住，生成结束后截取新增部分即可\cite{chen2024f5tts}。
+
+\subsection{从分类器引导到无分类器引导}
+
+续写时，掩码直接规定了哪些位置必须原样保留。类别或风格通常无法这样指定。若有一个分类器能从当前状态 $z$ 判断类别，就可以沿着使目标类别 $c$ 更可能的方向移动样本。固定时刻 $\tau$，由贝叶斯公式，
+\[
+ p_\tau(z\mid c)=\frac{p_\tau(c\mid z)p_\tau(z)}{p(c)} .
+\]
+取对数并对 $z$ 求梯度，先验概率 $p(c)$ 与 $z$ 无关，因此
+\begin{equation}
+ \underbrace{s_\tau^c(z)}_{\text{条件得分}}
+ =\underbrace{s_\tau(z)}_{\text{无条件得分}}
+ +\underbrace{\nabla_z\log p_\tau(c\mid z)}_{\text{类别对数后验的梯度}} .
+ \label{eq:cond-bayes}
+\end{equation}
+最后一项给出能最快提高类别后验概率的方向。Dhariwal 与 Nichol 的\textbf{分类器引导}（Classifier Guidance，CG）另行训练带噪分类器 $\pi_\phi(c\mid z,\tau)$，用系数 $\gamma$ 调节这一项在采样时的影响\cite{dhariwal2021cg}，
+\[
+ \hat s_\tau(z)+\gamma\nabla_z\log\pi_\phi(c\mid z,\tau).
+\]
+这要求分类器能识别不同噪声水平下的样本。由式~\eqref{eq:cond-bayes}，分类器要估计的梯度为 $\nabla_z\log p_\tau(c\mid z)=s_\tau^c-s_\tau$。若生成网络能分别估计这两个得分，直接相减就可省去单独的分类器。
+
+\begin{definition}[无分类器引导]
+无分类器引导（Classifier-Free Guidance，CFG）在同一时刻、同一位置组合有条件和无条件的得分\cite{ho2022cfg}，
+\begin{equation}
+ \begin{aligned}
+ s_\tau^{(\gamma)}
+ &=s_\tau+\gamma(s_\tau^c-s_\tau)\\
+ &=s_\tau^c+w(s_\tau^c-s_\tau),\qquad w=\gamma-1 .
+ \end{aligned}
+ \label{eq:cfg-score}
+\end{equation}
+\end{definition}
+$\gamma=0$ 给出无条件得分，$\gamma=1$ 即通常的条件得分。原论文以条件预测为基准，故 $w=0$ 对应 $\gamma=1$。取 $\gamma>1$ 时，两种写法都表示从条件预测出发，沿差向量再外推 $\gamma-1$ 倍。
+
+若网络预测噪声，两次预测可以直接按相同的权重组合，因为从噪声换算为得分只需同乘 $-1/\sigma_\tau$。从得分换算为速度时还多出一项 $A_\tau z$，但加权后这一项恰好保持不变。
+
+\begin{proposition}[速度场中的引导公式]
+设两种预测共用式~\eqref{eq:cond-path} 的高斯扰动核。在 $\alpha_\tau,\sigma_\tau>0$ 处，与引导得分对应的速度为
+\begin{equation}
+ u_\tau^{(\gamma)}(z)=u_\tau(z)+\gamma\big[u_\tau^c(z)-u_\tau(z)\big].
+ \label{eq:cfg}
+\end{equation}
+\end{proposition}
+\begin{proof}
+由第六讲式~\eqref{eq:velocity-score}，两种速度可写成
+\[
+ u_\tau=A_\tau z+B_\tau s_\tau,\qquad
+ u_\tau^c=A_\tau z+B_\tau s_\tau^c .
+\]
+两式中 $A_\tau=\dot\alpha_\tau/\alpha_\tau$ 及 $B_\tau=\sigma_\tau(A_\tau\sigma_\tau-\dot\sigma_\tau)$ 相同。由于两个权重之和为 $1$，公共项 $A_\tau z$ 恰好保留一份，
+\[
+ (1-\gamma)u_\tau+\gamma u_\tau^c
+ = A_\tau z+B_\tau\big[(1-\gamma)s_\tau+\gamma s_\tau^c\big]
+ = A_\tau z+B_\tau s_\tau^{(\gamma)} .
+\]
+\end{proof}
+
+由式~\eqref{eq:cfg} 可见，同样增大 $\gamma$，两次预测相差越大，速度的变化就越大。图~\ref{fig:guided-velocity} 中，目标是生成正类样本。当 $z$ 较大时，正类占优，无条件速度已接近正类的速度。当 $z<0$ 时，两次预测的方向相反，增大 $\gamma$ 能明显提高向右的速度。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.85\linewidth]{figures/legacy/Guided_Velocity.pdf}
+\caption{两类样本的条件密度与引导速度。两类等可能，$x_0\mid c\sim\N(c,1)$，$c=\pm1$。在直线插值中点，两类速度分别为 $\pm1$。按式~\eqref{eq:cond-tower} 加权得 $u_{1/2}(z)=\tanh z$。}
+\label{fig:guided-velocity}
+\end{figure}
+
+在固定时刻，式~\eqref{eq:cfg-score} 可写为 $\nabla_z\log[p_\tau(z)p_\tau(c\mid z)^\gamma]$。即使将括号中的函数逐时归一化，所得密度也未必满足引导速度场的连续性方程，因而不能据此直接读出采样的终点分布\cite{bradley2024cfg}。
+
+\subsection{条件丢弃、双分支采样与多条件控制}
+
+训练时，以固定概率 $p_{\rm drop}$ 随机把条件 $c$ 替换为空嵌入 $\varnothing$，记实际输入为 $\tilde c$。速度回归损失可分解为
+\begin{equation}
+ \begin{aligned}
+ \E\|u_\theta(z_\tau,\tau,\tilde c)-v_\tau\|^2
+ &=(1-p_{\rm drop})\E\|u_\theta(z_\tau,\tau,c)-v_\tau\|^2\\
+ &\quad+p_{\rm drop}\E\|u_\theta(z_\tau,\tau,\varnothing)-v_\tau\|^2 .
+ \end{aligned}
+ \label{eq:cfg-drop}
+\end{equation}
+由于丢弃操作与样本无关，空条件分支看到的仍是全部数据的分布。$p_{\rm drop}$ 决定训练时两种输入各占多少，$\gamma$ 决定采样时两次预测如何组合。
+
+\begin{procedure}{无分类器引导的训练与采样}
+\small
+\begin{enumerate}\setlength{\itemsep}{2pt}
+ \item \textbf{训练。} 抽取 $(x_0,c)$、$\epsilon\sim\N(0,\I)$ 及 $\tau\sim\mathrm{Unif}(0,1)$，令 $z_\tau=(1-\tau)\epsilon+\tau x_0$。按上述概率丢弃条件，以 $\|u_\theta(z_\tau,\tau,\tilde c)-(x_0-\epsilon)\|^2$ 的批平均更新网络。
+ \item \textbf{采样。} 抽取 $z_0\sim\N(0,\I)$。在网格 $0=\tau_0<\cdots<\tau_N=1$ 上逐步计算
+ \[
+  \begin{aligned}
+   \text{同点求值}\quad&u_\varnothing=u_\theta(z_n,\tau_n,\varnothing),\qquad u_c=u_\theta(z_n,\tau_n,c),\\
+   \text{合成速度}\quad&u_\gamma=u_\varnothing+\gamma(u_c-u_\varnothing),\\
+   \text{更新状态}\quad&z_{n+1}=z_n+(\tau_{n+1}-\tau_n)u_\gamma .
+  \end{aligned}
+ \]
+ 返回 $z_N$。两次预测共用同一 $z_n$，可以合并在一个批次中计算。
+\end{enumerate}
+\end{procedure}
+
+若始终保留参考片段 $y$，只丢弃文本 $c$，则空文本分支估计 $u_\tau(z\mid y)$，完整分支估计 $u_\tau(z\mid y,c)$。两者之差只反映在已有参考片段的基础上加入文本带来的变化。
+
+\newpage
+若要分别调节两种条件 $c_1,c_2$ 的影响，可以利用概率的乘法公式
+\[
+ p_\tau(c_1,c_2\mid z)=p_\tau(c_1\mid z)\,p_\tau(c_2\mid z,c_1).
+\]
+用下标 $\varnothing,1,12$ 表示无条件、只给 $c_1$ 和同时给出两种条件。对上式取对数梯度，再用贝叶斯公式，得
+\[
+ s_{12}=s_\varnothing+
+ \underbrace{\nabla_z\log p_\tau(c_1\mid z)}_{s_1-s_\varnothing}
+ +\underbrace{\nabla_z\log p_\tau(c_2\mid z,c_1)}_{s_{12}-s_1}.
+\]
+训练时使三种输入都以正概率出现，推断时分别加权两个差向量，便得到\textbf{双条件引导}（Dual-Condition CFG）
+\begin{equation}
+ u_{\gamma_1,\gamma_2}
+ =u_\varnothing+\gamma_1(u_1-u_\varnothing)+\gamma_2(u_{12}-u_1).
+ \label{eq:cfg-chain}
+\end{equation}
+取 $c_1$ 为音色、$c_2$ 为文本，第二个差向量就对应给定音色后的文本引导。若 $\gamma_1=\gamma_2$，中间项 $u_1$ 相消，两级引导退化为对联合条件的一次引导。权重不同时，添加条件的顺序也会影响最终方向。
+
+引导强度增大时，外推有时会使速度的各分量过于分散。借用 Lin 等人提出的\textbf{引导重缩放}（CFG Rescaling）\cite{lin2024cfg}，在单个样本的有效帧与通道上统计 $S_c=\std(u_c)$ 和 $S_\gamma=\std(u_\gamma)$，以条件分支为参照，令
+\begin{equation}
+ u_{\rm scaled}=\frac{S_c}{S_\gamma}u_\gamma,\qquad
+ u_{\rm out}=(1-\phi)u_\gamma+\phi\,u_{\rm scaled},
+ \qquad 0\le\phi\le1 .
+ \label{eq:cfg-rescale}
+\end{equation}
+当 $S_\gamma$ 接近零时可跳过重缩放。其余情形下，$\std(u_{\rm out})=(1-\phi)S_\gamma+\phi S_c$。因此 $\phi$ 直接控制标准差向 $S_c$ 靠近的程度。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\small,x=1cm,y=1cm]
+ \coordinate (O) at (0,0);
+ \coordinate (U) at (3,.24);
+ \coordinate (C) at (3.6,1.44);
+ \coordinate (G) at (4.2,2.64);
+ \draw[->,thick,muted] (O)--(U) node[right] {$u_\varnothing$};
+ \draw[->,thick,teal] (O)--(C) node[right] {$u_c$};
+ \draw[->,very thick,deep] (O)--(G) node[right] {$u_\gamma$};
+ \draw[->,dashed,gold,thick] (U)--(C);
+ \draw[->,dashed,gold,thick] (C)--(G);
+ \fill[ink] (O) circle[radius=1.4pt] node[left] {$O$};
+ \node at (2.4,-.51) {沿条件差向量外推（$\gamma=2$）};
+ \begin{scope}[xshift=7.25cm]
+  \draw[->,very thick,deep] (0,0)--(4.2,2.64) node[right] {$u_\gamma$};
+  \fill[gold] (2.1,1.32) circle[radius=2pt] node[above left] {$u_{\rm scaled}$};
+  \fill[teal] (3.15,1.98) circle[radius=2pt] node[below right] {$u_{\rm out}$};
+  \draw[->,densely dashed,muted] (4.08,2.86)--(3.11,2.25);
+  \fill[ink] (0,0) circle[radius=1.4pt] node[left] {$O$};
+  \node at (2.5,-.51) {沿引导方向重缩放（$\phi=1/2$）};
+ \end{scope}
+\end{tikzpicture}
+\caption{左图中两段虚线都表示 $u_c-u_\varnothing$，从 $u_c$ 沿此方向外推得到引导速度。右图中，重缩放后的速度与引导速度方向相同，$u_{\rm out}$ 的端点位于两者端点之间。}
+\label{fig:cfg-rescale}
+\end{figure}
+
+如图~\ref{fig:cfg-rescale} 所示，改变 $\gamma$ 通常会同时改变速度的方向和大小。重缩放对各分量乘以相同的系数，因而只调整这一步沿引导方向走过的距离。
+

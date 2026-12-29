@@ -1,0 +1,198 @@
+% 手稿 第一批 01--03 上。
+\lesson{前向扩散与反向条件后验}
+
+\subsection{生成分布与双向马尔可夫链}
+
+从训练集中抽取一个样本，把信号稍加衰减，再给它加一点高斯噪声。重复多次后，噪声逐渐掩盖了原有的信号。适当选择衰减量和噪声方差，就能使最后的分布接近标准正态分布。
+
+去噪扩散概率模型（Denoising Diffusion Probabilistic Model，DDPM）\cite{sohl2015,ho2020ddpm} 从标准正态分布中抽取噪声，沿相反的方向逐步去噪。我们希望最终生成的样本服从真实数据分布 $\pdata$。为此，需要学会根据第 $k$ 步的带噪样本，估计前一步样本的条件分布。
+
+设干净数据 $X_0\sim\pdata$，$X_k$ 为第 $k$ 次加噪后的状态，$x_{0:K}$ 为一条具体的轨迹。图~\ref{fig:ddpm-chain} 中，前向加噪与反向生成分别按下列顺序抽样，
+\begin{align}
+ q(x_{1:K}\mid x_0)&=\prod_{k=1}^K q(x_k\mid x_{k-1}),
+ \label{eq:fwd-chain}\\
+ p_\theta(x_{0:K})&=p_K(x_K)\prod_{k=1}^K p_\theta(x_{k-1}\mid x_k),
+ \qquad p_K=\N(0,\I).
+ \label{eq:gen-chain}
+\end{align}
+前向链 $q$ 的起点是训练样本 $x_0$，加噪规律由我们指定。生成链 $p_\theta$ 的起点 $x_K$ 则需从先验 $p_K$ 抽取。两条链都具有马尔可夫性，即给定当前状态后，下一步转移的分布就完全确定。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+ node distance=1.75cm,
+ state/.style={circle,draw=ink,fill=ink!3,thick,minimum size=1.01cm,inner sep=1.5pt},
+ fwd/.style={-{Stealth[length=2.2mm]},thick,color=ink},
+ rev/.style={-{Stealth[length=2.2mm]},thick,dashed,color=teal}
+]
+ \node[state] (x0) {$x_0$};
+ \node[state, right=of x0] (x1) {$x_1$};
+ \node[right=.68cm of x1] (d1) {$\cdots$};
+ \node[state, right=.68cm of d1] (xm) {$x_{k-1}$};
+ \node[state, right=of xm] (xk) {$x_k$};
+ \node[right=.68cm of xk] (d2) {$\cdots$};
+ \node[state, right=.68cm of d2] (xK) {$x_K$};
+ \draw[fwd] (x0.22) to[bend left=22] node[above,font=\small] {$q(x_1\mid x_0)$} (x1.158);
+ \draw[fwd] (xm.22) to[bend left=22] node[above,font=\small] {$q(x_k\mid x_{k-1})$} (xk.158);
+ \draw[rev] (x1.202) to[bend left=22] node[below,font=\small] {$p_\theta(x_0\mid x_1)$} (x0.338);
+ \draw[rev] (xk.202) to[bend left=22] node[below,font=\small] {$p_\theta(x_{k-1}\mid x_k)$} (xm.338);
+\end{tikzpicture}
+\caption{DDPM 的两条马尔可夫链。实线沿加噪方向，虚线沿生成方向。}
+\label{fig:ddpm-chain}
+\end{figure}
+
+记前向链在第 $k$ 步的边缘密度为 $q_k$。理想的反向转移可由贝叶斯公式写出
+\begin{equation}
+ q(x_{k-1}\mid x_k)=
+ \frac{q(x_k\mid x_{k-1})q_{k-1}(x_{k-1})}{q_k(x_k)}.
+ \label{eq:reverse-bayes}
+\end{equation}
+事实上，若 $X_k\sim q_k$，按此转移抽取 $X_{k-1}$，其密度恰为
+\[
+ \int q(x_{k-1}\mid x_k)q_k(x_k)\dd x_k
+ =q_{k-1}(x_{k-1})\int q(x_k\mid x_{k-1})\dd x_k=q_{k-1}(x_{k-1}).
+\]
+前向转移 $q(x_k\mid x_{k-1})$ 由我们指定，边缘密度 $q_{k-1}$ 和 $q_k$ 却取决于数据分布。以第 $k$ 步为例，由全概率公式，
+\[
+ q_k(x_k)=\int q(x_k\mid x_0)\,\pdata(x_0)\dd x_0 .
+\]
+给定干净样本 $x_0$，可以算出它加噪后在 $x_k$ 处的密度。要得到 $q_k(x_k)$，还需对所有可能的干净样本取平均。我们通常只有来自 $\pdata$ 的一批样本，很难精确算出这个积分。$q_{k-1}$ 也有同样的困难。
+
+训练时，$x_k$ 由已知的 $x_0$ 加噪得到。保留这个条件，就可以先求出 $q(x_{k-1}\mid x_k,x_0)$，再用它的均值训练只接收 $x_k$ 和 $k$ 的网络。
+
+\subsection{高斯加噪与任意时刻的条件分布}
+
+\begin{definition}[前向高斯转移]
+给定方差调度 $0<\beta_k<1$，令 $\alpha_k=1-\beta_k$，$\bar\alpha_k=\prod_{j=1}^k\alpha_j$，约定 $\bar\alpha_0=1$。前向链的单步转移及其重参数化形式为
+\begin{equation}
+ \begin{aligned}
+ q(x_k\mid x_{k-1})&=\N(x_k\mid\sqrt{\alpha_k}\,x_{k-1},\beta_k\I),\\
+ X_k&=\sqrt{\alpha_k}\,X_{k-1}+\sqrt{\beta_k}\,\eta_k,\quad
+ \eta_k\sim\N(0,\I).
+ \end{aligned}
+ \label{eq:vp-step}
+\end{equation}
+各步噪声相互独立，且与 $X_0$ 独立。
+\end{definition}
+
+这里令 $\alpha_k+\beta_k=1$，使得单位协方差在转移下保持不变。若 $\Cov(X_{k-1})=\I$，则 $\Cov(X_k)=\alpha_k\I+\beta_k\I=\I$。这种加噪方式称为方差保持（Variance Preserving，VP）扩散。
+
+\begin{proposition}[累计加噪公式]
+记 $a_k=\sqrt{\bar\alpha_k}$，$b_k=\sqrt{1-\bar\alpha_k}$。给定 $x_0$，对任意 $1\le k\le K$，
+\begin{equation}
+ q(x_k\mid x_0)=\N(x_k\mid a_kx_0,b_k^2\I),
+ \qquad x_k=a_kx_0+b_k\epsilon,\quad \epsilon\sim\N(0,\I).
+ \label{eq:forward-k}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+每步加入的噪声都随信号一同衰减。对 $k\ge2$，反复代入式~\eqref{eq:vp-step}，得
+\[
+ \begin{aligned}
+ X_k&=\sqrt{\alpha_k\alpha_{k-1}}\,X_{k-2}
+    +\sqrt{\alpha_k\beta_{k-1}}\,\eta_{k-1}+\sqrt{\beta_k}\,\eta_k\\
+ &=\sqrt{\bar\alpha_k}\,X_0+\sum_{j=1}^k
+          \left(\beta_j\prod_{i=j+1}^k\alpha_i\right)^{1/2}\eta_j .
+ \end{aligned}
+\]
+约定空积为 $1$，末行在 $k=1$ 时也成立。给定 $x_0$，上式服从均值为 $a_kx_0$ 的高斯分布。利用各步噪声的独立性及 $\beta_j=1-\alpha_j$，条件协方差可写成相邻乘积之差的和
+\[
+ \Cov(X_k\mid X_0=x_0)
+ =\left[\sum_{j=1}^k\left(\prod_{i=j+1}^k\alpha_i-\prod_{i=j}^k\alpha_i\right)\right]\I
+ =(1-\bar\alpha_k)\I .
+\]
+将累计噪声除以标准差 $b_k$，即得式~\eqref{eq:forward-k} 中的 $\epsilon$。
+\end{proof}
+
+训练只用一个随机时刻 $k$。抽取一份 $\epsilon$，就能跳过前 $k-1$ 步直接构造 $x_k$。这里的 $\epsilon$ 汇集了前 $k$ 步的噪声，$\eta_k$ 只代表第 $k$ 步新加入的噪声。要模拟整条链，应按式~\eqref{eq:vp-step} 逐步递推，这样相邻状态才会共享先前的随机扰动。
+
+设原数据均值为 $m_0$、协方差为 $C_0$。对 $X_0$ 和 $\epsilon$ 同时取平均，得到
+\begin{equation}
+ \E X_k=a_km_0,\qquad \Cov(X_k)=a_k^2 C_0+b_k^2\I
+ =\I+\bar\alpha_k(C_0-\I).
+ \label{eq:vp-moments}
+\end{equation}
+当 $\bar\alpha_K\to0$，式~\eqref{eq:forward-k} 中的数据项消失，$X_K$ 依分布趋于标准高斯。有限步扩散通常仍有 $a_K>0$，因此 $p_K=\N(0,\I)$ 是对终端分布 $q_K$ 的近似。
+
+\subsection{给定干净样本的反向条件后验}
+
+给定 $x_0$，由贝叶斯公式和前向链的马尔可夫性，
+\begin{equation}
+ q(x_{k-1}\mid x_k,x_0)
+ =\frac{q(x_k\mid x_{k-1})\,q(x_{k-1}\mid x_0)}{q(x_k\mid x_0)} .
+ \label{eq:bayes-clean}
+\end{equation}
+固定 $x_k,x_0$ 后，分母与 $x_{k-1}$ 无关。对 $k\ge2$，分子两项的对数都是关于 $x_{k-1}$ 的二次式，相加后配方即可求出后验均值和方差。
+
+\begin{theorem}[反向条件后验]
+对 $k\ge2$，给定 $x_k$ 和 $x_0$ 后，
+\begin{equation}
+ \begin{aligned}
+ q(x_{k-1}\mid x_k,x_0)
+ &=\N(x_{k-1}\mid\tilde\mu_k(x_k,x_0),\tilde\beta_k\I),\\
+ \tilde\mu_k(x_k,x_0)
+ &=\underbrace{\frac{\sqrt{\alpha_k}(1-\bar\alpha_{k-1})}{1-\bar\alpha_k}}_{A_k}\,x_k
+ +\underbrace{\frac{\sqrt{\bar\alpha_{k-1}}\beta_k}{1-\bar\alpha_k}}_{B_k}\,x_0,\qquad
+ \tilde\beta_k=\frac{1-\bar\alpha_{k-1}}{1-\bar\alpha_k}\,\beta_k .
+ \end{aligned}
+ \label{eq:posterior-k}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+令 $y=x_{k-1}$。对式~\eqref{eq:bayes-clean} 取负对数并乘以 $2$，把所有与 $y$ 无关的项并入常数，得
+\[
+ \begin{aligned}
+ -2\log q(y\mid x_k,x_0)
+ &=\frac{\|x_k-\sqrt{\alpha_k}\,y\|^2}{\beta_k}
+       +\frac{\|y-a_{k-1}x_0\|^2}{b_{k-1}^2}+C\\
+ &=\underbrace{\left(\frac{\alpha_k}{\beta_k}+\frac{1}{b_{k-1}^2}\right)}_{\lambda}\|y\|^2
+ -2\underbrace{\left(\frac{\sqrt{\alpha_k}}{\beta_k}x_k
+       +\frac{a_{k-1}}{b_{k-1}^2}x_0\right)^{\!\top}}_{h^\top}y+C' .
+ \end{aligned}
+\]
+按式~\eqref{pre:square} 配方，右端为 $\lambda\|y-h/\lambda\|^2+C''$。由
+\[
+ \lambda=\frac{\alpha_k b_{k-1}^2+\beta_k}{\beta_k b_{k-1}^2}
+ =\frac{1-\alpha_k\bar\alpha_{k-1}}{\beta_k b_{k-1}^2}
+ =\frac{b_k^2}{\beta_k b_{k-1}^2}
+\]
+可知 $\tilde\beta_k=1/\lambda$，$\tilde\mu_k=h/\lambda
+=(\sqrt{\alpha_k}\,b_{k-1}^2 x_k+a_{k-1}\beta_kx_0)/b_k^2$。
+\end{proof}
+
+当 $k=1$ 时，待求的上一状态就是已知的 $x_0$，条件后验退化为集中在 $x_0$ 的点质量。
+
+\subsection{真实反向转移与高斯近似}
+
+生成时只能由 $x_k$ 推断上一步的状态。把前向转移代入式~\eqref{eq:reverse-bayes}，对 $k\ge2$ 有
+\[
+ q(x_{k-1}\mid x_k)
+ =\frac{q(x_k\mid x_{k-1})\,q_{k-1}(x_{k-1})}{q_k(x_k)}
+ \ \propto\
+ \exp\!\left[-\frac{\|x_{k-1}-x_k/\sqrt{\alpha_k}\|^2}{2\beta_k/\alpha_k}\right]q_{k-1}(x_{k-1}).
+\]
+固定 $x_k$ 后，分母 $q_k(x_k)$ 只起归一化作用。与式~\eqref{eq:bayes-clean} 相比，分子中只有一项发生了变化。给定 $x_0$ 时，$q(x_{k-1}\mid x_0)$ 是高斯密度。生成时不知道 $x_0$，这一项换成了边缘密度 $q_{k-1}(x_{k-1})$。它由整个数据分布加噪得到，通常仍很复杂，因此真实反向转移一般也不服从高斯分布。
+
+当 $\beta_k$ 很小时，高斯因子集中在 $x_k/\sqrt{\alpha_k}$ 附近。若 $\log q_{k-1}$ 在这一区域足够光滑，作二阶近似后，反向密度的对数就近似为关于 $x_{k-1}$ 的二次式。这说明 DDPM 可以用高斯分布近似单步反向转移，
+\[
+ p_\theta(x_{k-1}\mid x_k)=
+ \N(x_{k-1}\mid\mu_\theta(x_k,k),\Sigma_\theta(x_k,k)).
+\]
+
+真实反向转移与训练时能计算的条件后验，可以用全概率公式联系起来，
+\begin{equation}
+ q(x_{k-1}\mid x_k)
+ =\int q(x_{k-1}\mid x_k,x_0)\,q(x_0\mid x_k)\dd x_0 .
+ \label{eq:rev-mix}
+\end{equation}
+这里按 $q(x_0\mid x_k)$ 对条件后验加权。由式~\eqref{eq:posterior-k}，各分量的均值为 $A_kx_k+B_kx_0$，协方差均为 $\tilde\beta_k\I$。利用全期望和全协方差公式，得到
+\begin{equation}
+ \begin{aligned}
+ \E[X_{k-1}\mid X_k=x]&=A_kx+B_k\E[X_0\mid X_k=x],\\
+ \Cov(X_{k-1}\mid X_k=x)&=\tilde\beta_k\I+B_k^2\Cov(X_0\mid X_k=x).
+ \end{aligned}
+ \label{eq:reverse-var}
+\end{equation}
+各分量的均值随 $x_0$ 改变，因此混合后的协方差多了第二项。第一式说明，只要能由 $x_k$ 估计出干净样本的条件均值，就能算出反向均值。

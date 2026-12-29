@@ -1,0 +1,280 @@
+% 手稿 Batch_02，第 12 页下部至第 15 页。
+\lesson{速度、得分与端点耦合}
+
+流匹配直接预测速度，扩散模型常预测噪声或得分。在同一条高斯插值路径上，这些预测量可以互相换算。对于直线插值，沿当前速度一步外推得到的是终点的条件均值。沿速度场积分时，速度还会不断变化，最后到达的位置通常与这个均值不同。
+
+\subsection{高斯插值上的四种预测量}
+
+沿用式~\eqref{eq:gaussian-fm}，取独立的干净样本 $x_0$ 与标准高斯噪声 $\epsilon$。同一对样本给出了位置 $z_\tau=\alpha_\tau x_0+\sigma_\tau\epsilon$ 和速度 $v_\tau=\dot\alpha_\tau x_0+\dot\sigma_\tau\epsilon$。记数据与噪声的最小均方误差估计为
+\[
+ D_\tau^*(z)=\E[X_0\mid z_\tau=z],\qquad
+ N_\tau^*(z)=\E[\epsilon\mid z_\tau=z].
+\]
+给定当前位置 $z$，对两个等式分别取条件期望。第一式左侧就是 $z$，第二式左侧由式~\eqref{eq:marginal-vel} 得到边缘速度，故
+\begin{equation}
+ \begin{pmatrix}z\\u_\tau(z)\end{pmatrix}
+ =\begin{pmatrix}\alpha_\tau&\sigma_\tau\\
+                  \dot\alpha_\tau&\dot\sigma_\tau\end{pmatrix}
+  \begin{pmatrix} D_\tau^*(z)\\ N_\tau^*(z)\end{pmatrix}.
+ \label{eq:state-vel-system}
+\end{equation}
+只要这个方程组有唯一解，就能从当前位置和速度同时求出数据估计与噪声估计。再用第三讲的高斯去噪公式，即可将噪声估计换成得分。
+
+\begin{proposition}[速度与得分的换算]
+设 $\alpha_\tau,\sigma_\tau>0$，记 $\kappa_\tau=\dot\alpha_\tau\sigma_\tau-\alpha_\tau\dot\sigma_\tau$。对于独立高斯起点，边缘得分 $s_\tau(z)=\nabla_z\log p_\tau(z)$ 与边缘速度 $u_\tau(z)$ 满足
+\begin{align}
+ s_\tau(z)&=-\frac{N_\tau^*(z)}{\sigma_\tau}
+  =\frac{\alpha_\tau D_\tau^*(z)-z}{\sigma_\tau^2},\label{eq:fm-score}\\
+ u_\tau(z)&=A_\tau z+B_\tau s_\tau(z),\qquad
+ A_\tau=\frac{\dot\alpha_\tau}{\alpha_\tau},\quad
+ B_\tau=\frac{\sigma_\tau\kappa_\tau}{\alpha_\tau}.
+ \label{eq:velocity-score}
+\end{align}
+当 $\kappa_\tau\ne0$ 时，给定任一预测量即可反求其余三个量。
+\end{proposition}
+\begin{proof}
+给定 $x_0$ 后，高斯条件密度的对数梯度为 $-(z-\alpha_\tau x_0)/\sigma_\tau^2$。按式~\eqref{eq:dsm-projection} 对 $x_0$ 取后验平均，便得式~\eqref{eq:fm-score}。从式~\eqref{eq:state-vel-system} 的第一行解出 $D_\tau^*$，代入第二行，
+\[
+ u_\tau(z)=\frac{\dot\alpha_\tau}{\alpha_\tau}z+
+ \left(\dot\sigma_\tau-\frac{\dot\alpha_\tau}{\alpha_\tau}\sigma_\tau\right)N_\tau^*(z).
+\]
+用 $-\sigma_\tau s_\tau(z)$ 代替 $N_\tau^*(z)$ 即得式~\eqref{eq:velocity-score}。反过来，消元可得
+\begin{equation}
+ D_\tau^*(z)=\frac{\sigma_\tau u_\tau(z)-\dot\sigma_\tau z}{\kappa_\tau},
+ \qquad
+ N_\tau^*(z)=\frac{\dot\alpha_\tau z-\alpha_\tau u_\tau(z)}{\kappa_\tau}.
+ \label{eq:fm-invert}
+\end{equation}
+由第二式除以 $-\sigma_\tau$ 得 $s_\tau(z)=(\alpha_\tau u_\tau(z)-\dot\alpha_\tau z)/(\sigma_\tau\kappa_\tau)$。
+\end{proof}
+
+将第四讲的 VP 路径倒过来，取 $t=1-\tau$、$\alpha_\tau=a(t)$、$\sigma_\tau=b(t)$。由 $a'=-\beta a/2$、$b'=\beta a^2/(2b)$，有 $\dot\alpha_\tau=\beta a/2$、$\dot\sigma_\tau=-\beta a^2/(2b)$，从而 $A_\tau=B_\tau=\beta(t)/2$。于是
+\[
+ u_\tau(z)=\tfrac12\beta(t)\big[z+s_\tau(z)\big].
+\]
+这正是概率流~\eqref{eq:pf-ode} 沿反向时间的速度。在有限的噪声调度下，起点分布应取 VP 的实际终端分布，标准高斯是它在强加噪下的近似。
+
+速度网络还可用于随机采样。沿生成方向加入强度为 $\gamma(\tau)$ 的扩散项，同时补偿相应的通量\cite{albergo2023}，
+\begin{equation}
+ \mathrm d Z_\tau=
+ \big[u_\tau(Z_\tau)+\tfrac12\gamma(\tau)^2s_\tau(Z_\tau)\big]\dd\tau
+ +\gamma(\tau)\dd W_\tau .
+ \label{eq:fm-sde}
+\end{equation}
+新增漂移产生的通量 $\tfrac12\gamma^2 p_\tau s_\tau$ 与扩散通量 $-\tfrac12\gamma^2\nabla p_\tau$ 相消，总通量仍为 $p_\tau u_\tau$。在密度演化唯一时，两种采样方式产生相同的概率路径。对上面的 VP 路径，令 $\gamma^2=\beta(t)$，便恢复逆时间扩散~\eqref{eq:reverse-sde}。
+
+\subsection{直线插值与终点估计}
+
+取 $\alpha_\tau=\tau$、$\sigma_\tau=1-\tau$，有 $\kappa_\tau=1$。用网络输出 $u_\theta=u_\theta(z,\tau)$ 估计速度，式~\eqref{eq:fm-invert} 化为
+\begin{align}
+ \hat x_0&=z+(1-\tau)u_\theta,\qquad
+ \hat\epsilon=z-\tau u_\theta, \label{eq:linear-convert}\\
+ s_\theta(z,\tau)&=-\frac{\hat\epsilon}{1-\tau}
+ =\frac{\tau u_\theta-z}{1-\tau}. \label{eq:linear-score}
+\end{align}
+从 $z$ 出发，沿预测速度向前走 $1-\tau$ 个时间单位，就得到数据估计。沿反方向走 $\tau$ 个时间单位，就得到噪声估计。若预测速度等于边缘速度，这两项估计恰好是给定当前位置时两个端点的条件均值。
+
+\begin{table}[!htb]
+\centering
+\caption{独立直线插值下的预测量换算。固定 $z$ 及 $0<\tau<1$。}
+\label{tab:linear-fm-conv}
+\renewcommand{\arraystretch}{1.77}
+\begin{tabular*}{.93\linewidth}{@{\extracolsep{\fill}}lcc@{}}
+\toprule
+网络输出 & 速度估计 & 得分估计\\
+\midrule
+速度 $\hat u$ & $\hat u$ & $\dfrac{\tau\hat u-z}{1-\tau}$\\
+数据 $\hat x_0$ & $\dfrac{\hat x_0-z}{1-\tau}$ & $\dfrac{\tau\hat x_0-z}{(1-\tau)^2}$\\
+噪声 $\hat\epsilon$ & $\dfrac{z-\hat\epsilon}{\tau}$ & $-\dfrac{\hat\epsilon}{1-\tau}$\\
+得分 $\hat s$ & $\dfrac{z+(1-\tau)\hat s}{\tau}$ & $\hat s$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+换算系数也决定了误差如何传播。固定 $z$，若速度误差为 $\delta u$，则
+\[
+ \delta x_0=(1-\tau)\delta u,\qquad
+ \delta\epsilon=-\tau\delta u,\qquad
+ \delta s=\frac{\tau}{1-\tau}\delta u .
+\]
+越靠近数据端，由速度换算得分时误差放大得越显著。在随机采样式~\eqref{eq:fm-sde} 中，若令 $\gamma(\tau)^2$ 随 $1-\tau$ 同阶减小，得分误差对漂移的影响便保持有界。训练时也有相应的权重差异，例如等权的数据平方损失换成速度误差后带有 $(1-\tau)^2$ 的因子。
+
+即使速度预测完全准确，一步外推也可能产生误差。沿生成轨迹 $Z_\tau$ 积分，终点 $Z_1$ 与一步外推值之差为
+\begin{equation}
+ \begin{aligned}
+ D_\tau^*(Z_\tau)&=Z_\tau+(1-\tau)u_\tau(Z_\tau),\\
+ Z_1-D_\tau^*(Z_\tau)
+ &=\int_\tau^1\big[u_s(Z_s)-u_\tau(Z_\tau)\big]\dd s .
+ \end{aligned}
+ \label{eq:endpoint-gap}
+\end{equation}
+若沿途速度保持不变，积分为零，一步外推就能到达终点。若速度随时间或位置改变，单凭当前的速度通常无法确定剩余位移。
+
+从噪声端出发，若 $\epsilon$ 与 $X_0$ 独立，给定 $\epsilon=y$ 后，$X_0$ 的条件均值仍是数据的均值。因此无论抽到哪一个起点，按初速度走完单位时间都会到达同一位置，
+\begin{equation}
+ D_0^*(y)=y+u_0(y)
+ =y+\E[X_0-\epsilon\mid\epsilon=y]=\E[X_0].
+ \label{eq:independent-start}
+\end{equation}
+沿速度场积分时，每前进一步都要根据新的位置更新速度。随着 $\tau$ 增大，当前位置 $z$ 逐渐包含更多关于终点的信息。由式~\eqref{eq:linear-convert}，沿途每次重新估计的终点都是
+\[
+ D_\tau^*(z)=\E[X_0\mid z_\tau=z].
+\]
+图~\ref{fig:fm-conditioning} 中，同色曲线对应同一个粒子。左图记录它沿速度场走到了哪里，右图记录从当前位置按当前速度继续走到 $\tau=1$ 会到达哪里。
+
+\begin{figure}[!htb]
+ \centering
+ \includegraphics[width=.94\linewidth]{figures/fig_l6_conditioning.pdf}
+ \caption{在固定条件 $c$ 下，数据等概率取 $-1$ 和 $1$，起始噪声为独立标准高斯。$q$ 表示起点的分位数。右图中，所有粒子的终点估计都从均值 $0$ 出发。起点越靠近中位数，终点估计越晚趋近于 $-1$ 或 $1$。}
+ \label{fig:fm-conditioning}
+\end{figure}
+
+\subsection{端点耦合与最优传输}
+
+式~\eqref{eq:independent-start} 用到了起点与终点的独立性。若给每个起点 $y$ 指定唯一的终点 $T(y)$，初速度就变成 $T(y)-y$，沿它走一步便可到达终点。在图~\ref{fig:fm-conditioning} 的情形下，只需把负的起始噪声配给 $-1$，正的配给 $1$。由于标准正态分布关于零对称，两个终点仍然等可能。
+
+一般地，若起点 $y$ 和终点 $x_0$ 分别服从 $\mu$ 和 $\nu$，以它们为边缘分布的联合分布 $\pi$ 称为一个耦合。所有这样的耦合组成集合 $\Pi(\mu,\nu)$。令 $z_\tau=(1-\tau)y+\tau x_0$、$V=x_0-y$，训练目标为
+\[
+ \mathcal L_\pi(\theta)=
+ \E_{\tau,(y,x_0)\sim\pi}\|u_\theta(z_\tau,\tau)-V\|^2 .
+\]
+此时 $u_\tau(z)=\E_\pi[V\mid z_\tau=z]$。式~\eqref{eq:linear-convert} 只用到了直线插值，仍能从速度求出两个端点的条件均值。得分公式~\eqref{eq:linear-score} 还要求给定终点后起点服从标准高斯。按正负号配对后，这个条件就不再成立。
+
+\begin{definition}[二次代价最优传输]
+若 $\mu,\nu$ 均有有限二阶矩，二次代价最优传输（Optimal Transport，OT）在所有耦合中寻找平均平方位移最小的配对。最小代价是二阶 Wasserstein 距离的平方\cite{villani2009ot}，
+\begin{equation}
+ W_2^2(\mu,\nu)=\min_{\pi\in\Pi(\mu,\nu)}\E_\pi\|x_0-y\|^2 .
+ \label{eq:ot-kantorovich}
+\end{equation}
+\end{definition}
+
+在一维，把两组样本分别从小到大排列，再将名次相同的样本配在一起，就能使总平方位移最小。若 $y_i<y_j$ 却配到 $x_i^\prime>x_j^\prime$，交换这两个终点就能减少 $2(y_j-y_i)(x_i^\prime-x_j^\prime)$ 的代价。上面的按符号配对正是这个规则在两个等概率终点上的结果。
+
+高维时，若起点分布具有密度，Brenier 定理给出一个最优映射 $T$，它是某个凸函数的梯度。沿 $z_\tau=(1-\tau)y+\tau T(y)$，速度为常量 $T(y)-y$。若已知这一初速度，从 $y$ 一步欧拉更新即可到达 $T(y)$。
+
+训练集只提供有限样本。小批量最优传输条件流匹配（Minibatch Optimal Transport Conditional Flow Matching，OT-CFM）在每个批次上求一次离散配对\cite{tong2023otcfm}。
+
+\begin{procedure}{小批量最优传输配对}
+\begin{enumerate}
+ \item 分别抽取 $B$ 个起点 $y_i$ 和终点 $x_0^{(j)}$，构造 $B\times B$ 代价矩阵 $C_{ij}=\|y_i-x_0^{(j)}\|^2$。
+ \item 在全部排列 $S_B$ 中求解线性指派问题
+ \begin{equation}
+  \rho^*\in\mathop{\arg\min}_{\rho\in S_B}\sum_{i=1}^B C_{i,\rho(i)},
+  \qquad x_i'=x_0^{(\rho^*(i))}.
+  \label{eq:batch-ot}
+ \end{equation}
+ \item 为各对端点抽取 $\tau_i$，以 $(1-\tau_i)y_i+\tau_i x_i'$ 为位置，以 $x_i'-y_i$ 为速度标签，更新网络。
+\end{enumerate}
+\end{procedure}
+
+批内最优配对有一个几何性质。任意循环交换若干个已分配的终点都不能使总代价下降，这称为循环单调性。只看两对端点，便有
+\[
+ \|y_i-x_i'\|^2+\|y_j-x_j'\|^2
+ \le\|y_i-x_j'\|^2+\|y_j-x_i'\|^2
+ \quad\Longrightarrow\quad (y_i-y_j)^\top(x_i'-x_j')\ge0 .
+\]
+若两条线段在同一时刻 $0<\tau<1$ 相交，则 $x_i'-x_j'=-(1-\tau)(y_i-y_j)/\tau$，在 $y_i\ne y_j$ 时与上式矛盾。因此一个最优批次内的线段不会在同一中间时刻相交。不同批次的候选终点各异，合并后的配对通常仍与全局最优耦合有差距。
+
+批内重排改变了训练对的联合分布，两端的边缘分布仍然保留。设 $I$ 在 $\{1,\ldots,B\}$ 上均匀取值，且独立于抽到的两批样本。对任意有界函数 $g$，先在批次内平均，再对抽取批次的随机性平均，便有
+\[
+ \E g(x'_I)
+ =\E\!\left[\frac1B\sum_{i=1}^B g(x_i')\right]
+ =\E\!\left[\frac1B\sum_{j=1}^B g(x_0^{(j)})\right]
+ =\E_{X_0\sim\nu}g(X_0).
+\]
+第二个等号只用到了每个终点恰好被选中一次。若让各起点分别选择最近的终点，同一终点就可能被反复选中，训练时出现的终点分布也会随之改变。这正是式~\eqref{eq:batch-ot} 要求 $\rho$ 为排列的原因。
+
+\newpage
+\subsection{整流与重新配对}
+
+整流（Rectified Flow）还提供了另一种产生配对的方式\cite{liu2022rectified}。先按第五讲的独立配对训练第一代速度场，从新抽取的 $y$ 出发沿该场积分，记生成的终点为 $T(y)$。保留同一条流线的两个端点，用连接它们的直线训练第二代网络，
+\[
+ \mathcal L^{(2)}(\theta)=\E_{y,\tau}
+ \Big\|u_\theta^{(2)}\big((1-\tau)y+\tau T(y),\tau\big)-\big(T(y)-y\big)\Big\|^2 .
+\]
+这一过程称为 Reflow。两种配对方式的区别在于终点的来源。批内最优传输从真实样本中分配终点，Reflow 使用上一代模型生成的终点。
+
+\begin{theorem}[整流的凸代价界]
+设 $Z_0\sim\mu$，沿精确边缘速度 $\dot Z_\tau=u_\tau(Z_\tau)$ 运动，且 $Z_\tau$ 与训练插值 $z_\tau$ 在每个时刻同分布。若 $C$ 是凸函数且下列期望有限，则
+\begin{equation}
+ \E C(Z_1-Z_0)\le\int_0^1\E C\big(u_\tau(Z_\tau)\big)\dd\tau
+ \le\E_\pi C(x_0-y).
+ \label{eq:reflow}
+\end{equation}
+\end{theorem}
+\begin{proof}
+沿同一条流线对时间取平均，由 Jensen 不等式，
+\[
+ C(Z_1-Z_0)=C\!\left(\int_0^1u_\tau(Z_\tau)\dd\tau\right)
+ \le\int_0^1 C\big(u_\tau(Z_\tau)\big)\dd\tau .
+\]
+两边取期望得到第一个不等式。再固定时间，利用同分布关系，对经过同一位置的速度取条件平均，
+\[
+ \E C\big(u_\tau(Z_\tau)\big)=\E C\big(\E[V\mid z_\tau]\big)
+ \le\E\big[\E[C(V)\mid z_\tau]\big]=\E_\pi C(V).
+\]
+对时间积分便得到第二个不等式。
+\end{proof}
+
+取 $C(v)=\|v\|^2$，还可算出重新配对使代价减少了多少。沿一条轨迹，单位时间内的平均速度为 $\bar U=Z_1-Z_0$。展开平方，得
+\[
+ \int_0^1\|u_\tau(Z_\tau)-\bar U\|^2\dd\tau
+ =\int_0^1\|u_\tau(Z_\tau)\|^2\dd\tau-\|\bar U\|^2 .
+\]
+对训练线段，同一时刻的速度标签 $V$ 与回归值 $u_\tau(z_\tau)$ 满足条件均值的正交分解，
+\[
+ \E\|V-u_\tau(z_\tau)\|^2=\E\|V\|^2-\E\|u_\tau(z_\tau)\|^2 .
+\]
+第一式取期望，第二式对时间积分。由于 $z_\tau$ 和 $Z_\tau$ 同分布，中间项相消，得到
+\begin{equation}
+ \begin{aligned}
+ \E_\pi\|V\|^2-\E\|\bar U\|^2
+ &=\int_0^1\E\|u_\tau(Z_\tau)-\bar U\|^2\dd\tau\\
+ &\quad+\int_0^1\E\|V-u_\tau(z_\tau)\|^2\dd\tau .
+ \end{aligned}
+ \label{eq:reflow-gap}
+\end{equation}
+第一项衡量同一条流线上的速度变化，第二项衡量同一位置上不同训练线段的速度差异。后者就是第五讲两种损失之差。两项同时为零时，重配对保持二次代价不变。实际训练中，网络和数值积分的误差都会影响新端点。
+
+第五讲式~\eqref{eq:normal-flow} 给出的精确流满足 $Z_1=Z_0$。据此重新配对，新的标签全部为零。图~\ref{fig:coupling-prior} 左图比较了整流前后的轨迹。
+
+\clearpage
+\subsection{带有条件均值的起始分布}
+
+若生成前已经获得观测或文本条件 $c$，可以先预测与数据同维度的均值 $m(c)$，再从它附近开始生成。取 $\epsilon\sim\N(0,\I)$ 与 $(x_0,c)$ 独立，起点标准差为 $\sigma_0>0$。插值路径为
+\begin{equation}
+ y=m(c)+\sigma_0\epsilon,\qquad
+ z_\tau=(1-\tau)m(c)+\tau x_0+(1-\tau)\sigma_0\epsilon .
+ \label{eq:conditional-prior}
+\end{equation}
+给定 $x_0,c$，样本的中心从 $m(c)$ 移到 $x_0$，标准差由 $\sigma_0$ 线性减小到零，
+\begin{align*}
+ z_\tau\mid x_0,c&\sim\N\!\left((1-\tau)m(c)+\tau x_0,(1-\tau)^2\sigma_0^2\I\right),\\
+ v_\tau&=x_0-m(c)-\sigma_0\epsilon=x_0-y .
+\end{align*}
+训练时将 $(z_\tau,\tau,c)$ 输入网络，回归标签 $v_\tau$。在生成时用同一个 $m(c)$、$\sigma_0$ 抽取起点，沿条件速度场 $u_\tau^c(z)=\E[v_\tau\mid z_\tau=z,c]$ 积分。
+
+由于 $z_\tau-\tau v_\tau=y$，有 $z-\tau u_\tau^c(z)=m(c)+\sigma_0\E[\epsilon\mid z_\tau=z,c]$。对上面的条件高斯核求得分，再取后验平均，得到
+\begin{equation}
+ s_\tau^c(z)=-\frac{\E[\epsilon\mid z_\tau=z,c]}{(1-\tau)\sigma_0}
+ =\frac{m(c)+\tau u_\tau^c(z)-z}{(1-\tau)\sigma_0^2}.
+ \label{eq:conditional-prior-score}
+\end{equation}
+取 $m(c)=0$、$\sigma_0=1$，就恢复了标准高斯起点的换算式。
+
+\begin{figure}[!htb]
+ \centering
+ \includegraphics[width=.96\linewidth]{figures/fig_l6_reflow_prior.pdf}
+ \caption{左图固定两端分布，重新配对后粒子停在原位。右图改变起点均值与噪声强度，曲线的截距是每维平均残差能量 $\E\|x_0-m(c)\|^2/d$。}
+ \label{fig:coupling-prior}
+\end{figure}
+
+起点均值对传输距离的影响可直接计算。记 $\bar x_c=\E[X_0\mid c]$，由噪声独立及条件均方误差分解，
+\begin{align*}
+ \E[\|X_0-y\|^2\mid c]
+ &=\E[\|X_0-m(c)\|^2\mid c]+d\sigma_0^2\\
+ &=\E[\|X_0-\bar x_c\|^2\mid c]+\|\bar x_c-m(c)\|^2+d\sigma_0^2 .
+\end{align*}
+固定 $\sigma_0$ 后，取 $m(c)=\bar x_c$ 可使平均平方位移最小。因此可用 $\E\|X_0-m(c)\|^2$ 训练均值预测器。将 $m(c)$ 从整条路径中减去，就得到一种等价的做法。先从零均值噪声生成条件残差 $X_0-m(c)$，最后加回 $m(c)$。
+
+给定同一条件，起始扰动提供了生成不同结果所需的随机性。若 $\sigma_0=0$，固定条件只对应一个起点，具有唯一解的确定性流也只能给出一个结果。除起点外，条件还可改变沿途每一步的速度，这正是下一讲讨论条件生成与引导的出发点。

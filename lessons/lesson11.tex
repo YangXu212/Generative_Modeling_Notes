@@ -1,0 +1,91 @@
+% 每个条目概括一讲。标题中的讲次与各讲顺序一致。
+\lesson{总结}
+
+扩散模型和流匹配都可以从高斯噪声生成新样本。前者学习如何逐步去噪，后者直接学习样本运动的速度场。两者的目标相同，都希望生成的样本与训练数据服从同一分布。
+
+\newcommand{\recapitem}[2]{%
+  \par\addvspace{8pt}\noindent
+  \raisebox{1.3em}[0pt][0pt]{\hypertarget{recap.#1}{}}%
+  \bookmark[level=2,dest=recap.#1]{第 #1 讲　#2}%
+  {\sffamily\bfseries\color{slate}第~#1~讲\quad #2}\par\nobreak\noindent\ignorespaces}
+
+\recapitem{1}{前向加噪与反向转移}
+前向扩散逐步衰减信号并加入高斯噪声。合并前 $k$ 步，可直接抽取第 $k$ 步的带噪样本，
+\[
+ X_k=a_kX_0+b_k\epsilon,\qquad
+ a_k=\sqrt{\bar\alpha_k},\quad b_k=\sqrt{1-\bar\alpha_k},\quad
+ \epsilon\sim\N(0,\I).
+\]
+当 $a_k$ 接近零时，$X_k$ 的分布接近标准正态分布。对 $k\ge2$，给定干净样本 $x_0$ 和当前状态 $x_k$，上一步的条件分布 $q(x_{k-1}\mid x_k,x_0)$ 是高斯分布。生成时只知道 $x_k$，须按后验概率 $q(x_0\mid x_k)$ 对这些分布加权平均。所得的 $q(x_{k-1}\mid x_k)$ 一般不再是高斯分布。
+
+\recapitem{2}{扩散模型的训练与采样}
+单步加噪量足够小时，去噪扩散概率模型（DDPM）用高斯分布近似反向转移。负的证据下界由先验匹配、逐步去噪和重构三项组成。固定反向方差后，逐步去噪项可化为加权的噪声预测损失。简化目标均匀抽取时刻，省去各步的权重。
+
+网络可预测 $x_0$、累计噪声 $\epsilon$ 或速度 $v_k=a_k\epsilon-b_kx_0$。三种预测都能换算成反向均值。采样时在均值上加入新抽取的噪声，最后一步直接输出均值。
+
+\recapitem{3}{得分匹配与去噪估计}
+平方损失下，最优的噪声预测是噪声的条件均值。将它除以 $-b_k$，便得到带噪分布的得分。再由 Tweedie 公式，可求出干净样本的条件均值，
+\[
+ s_k(x)=\nabla_x\log q_k(x)=-\frac{\E[\epsilon\mid X_k=x]}{b_k},
+ \qquad \E[X_0\mid X_k=x]=\frac{x+b_k^2s_k(x)}{a_k}.
+\]
+朗之万采样利用得分将样本推向高密度区域，同时加入随机扰动，使样本在这些区域内散开。
+
+\recapitem{4}{连续时间扩散与概率流}
+同一个得分函数可用于随机采样和确定性采样。设前向扩散的漂移为 $f$、扩散系数为 $g(t)$。沿生成时间 $r=1-t$，两种采样方程分别为
+\[
+ \text{反向扩散}\quad \mathrm dY_r=(-f+g^2s_t)\dd r+g\dd\bar W_r,
+ \qquad
+ \text{概率流}\quad \mathrm dY_r=(-f+\tfrac12g^2s_t)\dd r .
+\]
+概率流去掉了随机扰动，同时将得分项的系数减半。若从真实的终端分布出发，得分和积分均精确，两种过程的样本轨迹虽不同，各时刻的边缘分布却相同。
+
+\recapitem{5}{流匹配与条件平均}
+概率流由得分算出速度，流匹配则直接用速度训练网络。以直线插值为例，每对噪声和数据给出的速度标签是 $X_0-\epsilon$。平方损失下的最优预测为
+\[
+ z_\tau=(1-\tau)\epsilon+\tau X_0,\qquad
+ u_\tau(z)=\E[X_0-\epsilon\mid z_\tau=z].
+\]
+把各条路径的概率通量加起来，就得到由平均速度产生的通量。沿这个速度场运动，样本在各时刻的分布与插值分布相同。平均速度沿途可能改变，因此生成轨迹可以是曲线。
+
+\newpage
+\recapitem{6}{端点配对与轨迹整流}
+在直线插值下，从 $z$ 出发，按当前速度走完剩余时间，得到 $z+(1-\tau)u_\tau(z)$。这个位置是给定 $z_\tau=z$ 后数据的条件均值。沿途不断更新速度，终点通常会有所不同。
+
+固定两端分布后，配对方式会影响生成轨迹。二次代价最优传输使平均平方位移最小。\mbox{Reflow} 把已有模型每条轨迹的起点与终点配成一对，沿直线插值训练下一代模型。
+
+\recapitem{7}{条件生成与无分类器引导}
+条件生成的目标是从 $\pdata(x_0\mid c)$ 抽样。训练时随机隐去条件，让同一网络学习无条件速度 $u$ 和条件速度 $u^c$。无分类器引导（CFG）在同一位置和时刻组合这两个预测，
+\[
+ u^{(\gamma)}=u+\gamma(u^c-u).
+\]
+$\gamma=0$ 对应无条件生成，$\gamma=1$ 对应普通条件生成。取 $\gamma>1$ 时，沿 $u^c-u$ 的方向继续外推，放大条件对速度的影响。
+
+\recapitem{8}{少步采样与一步生成}
+欧拉法用起点速度估计整步位移。休恩法先用欧拉法预测终点，再用起点和预测终点两处的平均速度修正位移。速度变化快的时段，缩短步长有助于减小积分误差。
+
+MeanFlow 学习区间平均速度 $(z_r-z_\tau)/(r-\tau)$。取 $[\tau,r]=[0,1]$，一次预测就能估计全程位移。漂移模型直接输出样本，训练时用真实样本的吸引和生成样本间的排斥调整分布。
+
+\recapitem{9}{布朗桥与薛定谔桥}
+布朗桥固定起点 $y$ 和终点 $x$。时刻 $\tau$ 的均值为 $(1-\tau)y+\tau x$，每个分量的方差为 $\sigma^2\tau(1-\tau)$，在两端都为零。按训练数据中的配对抽取端点，再抽取相应的条件桥，就得到桥的混合。
+
+薛定谔桥给定两端各自的分布和参考过程 $R$，求使路径相对熵 $\KL(P\|R)$ 最小的过程 $P$。最优解沿用 $R$ 的条件桥，因而只需求出使 $\KL(\pi\|R_{01})$ 最小的端点配对 $\pi$，其中 $R_{01}$ 是参考过程的端点联合分布。
+
+\recapitem{10}{离散流匹配与表征对齐}
+给定当前状态和时刻，连续流匹配对速度取平均，离散流匹配对跳转速率取平均。掩码调度决定何时填入符号，网络预测填入什么。同时独立抽样可能丢失符号间的依赖。表征对齐用干净样本的特征监督中间层，保留原有采样规则。
+
+\begin{table}[H]
+\caption{常见采样公式。确定性 DDIM 中，$\hat x_0=(x_t-b(t)\hat\epsilon)/a(t)$。}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+方法 & 网络输出 & 采样公式\\\midrule
+DDPM & 累计噪声 $\hat\epsilon$ & $x_{k-1}=(x_k-\beta_k\hat\epsilon/b_k)/\sqrt{\alpha_k}+\rho_k\xi_k$\\
+确定性 DDIM & 累计噪声 $\hat\epsilon$ & $x_s=a(s)\hat x_0+b(s)\hat\epsilon,\quad s<t$\\
+流匹配（欧拉法） & 瞬时速度 $u_\theta$ & $z_{\tau+h}=z_\tau+h\,u_\theta(z_\tau,\tau)$\\
+MeanFlow & 平均速度 $\bar u_\theta$ & $z_r=z_\tau+(r-\tau)\bar u_\theta(z_\tau,\tau,r)$\\
+漂移模型 & 生成样本 & $x=f_\theta(\epsilon)$\\
+离散掩码流 & 符号的条件概率 & 在揭开的位置 $i$ 抽取 $x_i\sim q_{\theta,i}(\cdot\mid z,\tau)$\\
+\bottomrule
+\end{tabular*}
+\end{table}

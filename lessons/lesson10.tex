@@ -1,0 +1,224 @@
+\lesson{离散流匹配与表征对齐}
+
+在连续空间中，速度场描述样本的位置怎样随时间改变。一串离散符号也能逐步生成，但词表中的编号只用来区分符号。重新排列词表就会改变编号之间的距离，因此直接对编号做直线插值没有明确的含义。
+
+离散流匹配（Discrete Flow Matching，DFM）\cite{campbell2024discrete,gat2024dfm} 用跳转速率描述样本的变化。时间仍然连续，样本在两次跳转之间保持原来的状态。只要知道各个状态之间的跳转速率，就可以像第五讲推导连续性方程那样，根据概率守恒求出分布随时间的变化。
+
+\subsection{连续时间马尔可夫链和概率守恒}
+
+令 $Z_\tau$ 在有限集合 $\mathcal S$ 上取值，$p_\tau(i)=\Pr(Z_\tau=i)$。时间 $\tau$ 仍取连续值。以下用行向量表示概率分布，矩阵的第一个下标是出发状态，第二个下标是到达状态。
+
+\begin{definition}[速率矩阵]
+对连续时间马尔可夫链（Continuous-Time Markov Chain，CTMC），若当 $h\downarrow0$ 时
+\begin{equation}
+ \Pr(Z_{\tau+h}=j\mid Z_\tau=i)=\delta_{ij}+hR_\tau(i,j)+o(h),
+ \label{eq:jump}
+\end{equation}
+则称 $R_\tau$ 为速率矩阵，亦称生成矩阵。这里 $\delta_{ij}$ 在 $i=j$ 时为 $1$，其余为 $0$。余项 $o(h)$ 表示除以 $h$ 后趋于零的量。
+\end{definition}
+
+一行转移概率之和为 $1$，因此一行速率之和为 $0$。从 $i$ 跳到其他状态的速率都非负，对角元等于总离开速率的相反数，
+\[
+ R_\tau(i,j)\ge0\quad(j\ne i),\qquad
+ -R_\tau(i,i)=\lambda_\tau(i)=\sum_{j\ne i}R_\tau(i,j).
+\]
+$\lambda_\tau(i)$ 为离开 $i$ 的总速率，量纲是时间的倒数。用 $\I+hR_\tau$ 近似转移矩阵时，取 $h\lambda_\tau(i)\le1$ 才能保证停留概率非负。
+
+按出发状态展开全概率公式，
+\[
+ p_{\tau+h}(j)=\sum_i p_\tau(i)\big[\delta_{ij}+hR_\tau(i,j)+o(h)\big]
+ =p_\tau(j)+h\sum_i p_\tau(i)R_\tau(i,j)+o(h).
+\]
+两端减去 $p_\tau(j)$，除以 $h$ 并令 $h\downarrow0$，得到 Kolmogorov 前向方程，亦称主方程，
+\begin{equation}
+ \dot p_\tau(j)=\sum_{i}p_\tau(i)R_\tau(i,j)
+ =\sum_{i\ne j}\bigl[p_\tau(i)R_\tau(i,j)-p_\tau(j)R_\tau(j,i)\bigr].
+ \label{eq:master}
+\end{equation}
+方括号里第一项为流入，第二项为流出。对 $j$ 求和，各条边的通量两两相消。若把 $p_\tau$ 写成列向量，方程就应写成 $\dot p_\tau=R_\tau^\top p_\tau$。
+
+若只有两个状态 $A,B$，从 $A$ 到 $B$ 的速率为 $a>0$，反向为 $b>0$，则
+\[
+ R=\begin{pmatrix}-a&a\\ b&-b\end{pmatrix},\qquad
+ \dot p_\tau(B)=a p_\tau(A)-b p_\tau(B).
+\]
+在速率固定时，若 $p_\tau(B)=a/(a+b)$ 时，两个方向的流量相等，分布保持不变。按相同比例增大两个速率，样本跳转得更频繁，平衡分布却不变。因此，各时刻的分布未必能唯一确定跳转速率。
+
+\begin{table}[!htb]
+\centering
+\caption{连续流与离散跳转中的概率守恒。两列分别采用列向量速度场和行向量分布。}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+ & 连续状态 & 离散状态\\\midrule
+局部运动 & 速度 $u_\tau(z)$ & 跳转速率 $R_\tau(i,j)$，$j\ne i$\\
+概率输送 & $J_\tau(z)=p_\tau(z)u_\tau(z)$ & $J_\tau(i,j)=p_\tau(i)R_\tau(i,j)$\\
+守恒方程 & $\partial_\tau p_\tau=-\nabla\cdot J_\tau$ & $\dot p_\tau=p_\tau R_\tau$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{由条件速率得到边缘速率}
+
+设终点 $X$ 服从分布 $\nu$。训练时已知 $X=x$，可为每个终点指定条件概率路径 $p_\tau(i\mid x)$ 和速率矩阵 $R_\tau^x$。生成时只知道当前状态 $i$，需要把通向各个终点的条件速率合并起来。
+
+时刻 $\tau$ 处于 $i$ 且终点为 $x$ 的联合概率是 $\nu(x)p_\tau(i\mid x)$。将它除以当前状态的概率 $p_\tau(i)$，就得到在状态 $i$ 下各个终点的后验概率。用这组概率对条件速率加权平均，便得到生成时从 $i$ 出发的跳转速率。
+
+\begin{theorem}[条件速率的边缘化]\label{thm:dfm}
+对有限个终点，若每条条件路径都满足主方程，在 $p_\tau(i)>0$ 处定义
+\begin{equation}
+ R_\tau^*(i,j)
+ =\sum_x R_\tau^x(i,j)\frac{\nu(x)p_\tau(i\mid x)}{p_\tau(i)}
+ =\E[R_\tau^X(i,j)\mid Z_\tau=i] .
+ \label{eq:dfm}
+\end{equation}
+所得矩阵生成边缘路径 $p_\tau(j)=\sum_x\nu(x)p_\tau(j\mid x)$。当 $p_\tau(i)=0$ 时，可将第 $i$ 行速率设为零。
+\end{theorem}
+\begin{proof}
+固定起点 $i$，式~\eqref{eq:dfm} 用同一组后验概率对这一行加权平均，所以非对角元仍然非负，行和仍为零。对到达状态 $j$ 计算
+\[
+ \dot p_\tau(j)
+ =\sum_x\nu(x)\sum_i p_\tau(i\mid x)R_\tau^x(i,j)
+ =\sum_i p_\tau(i) R_\tau^*(i,j).
+\]
+若 $p_\tau(i)=0$，所有具有正权重的条件分布在 $i$ 上也为零，不影响等式。这正是式~\eqref{eq:master}。
+\end{proof}
+
+这与第五讲的式~\eqref{eq:marginal-vel} 有相同的推导。连续空间中，对条件速度取平均得到边缘速度。离散空间中，对条件速率矩阵的第 $i$ 行取平均，就同时得到了从 $i$ 出发到各个状态的速率。
+
+\begin{corollary}[条件速率回归]
+把当前状态对应的一整行速率记为 $r^X=R_\tau^X(Z_\tau,\cdot)$、$r^*=R_\tau^*(Z_\tau,\cdot)$，以 $r_\theta$ 表示网络根据 $(Z_\tau,\tau)$ 给出的估计。若下列期望有限，则
+\[
+ \E\|r_\theta-r^X\|^2=\E\|r_\theta-r^*\|^2+\E\|r^X-r^*\|^2 .
+\]
+在概率路径固定时，两项回归损失对 $\theta$ 的梯度相同。
+\end{corollary}
+\begin{proof}
+由式~\eqref{eq:dfm}，$\E[r^X\mid Z_\tau,\tau]=r^*$。代入定理~\ref{thm:projection}，交叉项的条件期望为零。最右一项只依赖所选的条件路径及其速率。
+\end{proof}
+
+对长为 $L$、词表大小为 $V$ 的序列，全部状态多达 $V^L$ 个。若每次只许改变一个位置，每个状态至多有 $L(V-1)$ 个去向。进一步指定哪些变化可发生，往往还能把速率回归化成普通的分类任务。
+
+\subsection{掩码插值与离散去噪}
+
+设词表 $\mathcal V$ 外另有一个掩码符号 $m$。对给定的真实符号 $x$，从完全未知过渡到完全可见，最简单的概率路径为
+\[
+ p_\tau(\cdot\mid x)=(1-\kappa_\tau)\delta_m+\kappa_\tau\delta_x .
+\]
+其中调度函数 $\kappa_\tau$ 连续可微且严格递增，$\kappa_0=0$、$\kappa_1=1$。只允许从 $m$ 到 $x$ 的单向跳转，已确定的内容保持不变。记跳转时刻为 $T$，则 $\Pr(T>\tau)=1-\kappa_\tau$。如果到 $\tau$ 时还没揭开，接下来到 $s$ 时刻为止揭开的概率为
+\begin{equation}
+ q_{\tau,s}=\Pr(T\le s\mid T>\tau)
+ =\frac{\kappa_s-\kappa_\tau}{1-\kappa_\tau},\qquad \tau<s\le1.
+ \label{eq:mask-step}
+\end{equation}
+令 $s=\tau+h$，除以 $h$ 取极限，得到离开掩码状态的瞬时速率
+\begin{equation}
+ \lambda_\tau=\frac{\dot\kappa_\tau}{1-\kappa_\tau},\qquad
+ R_\tau^x(m,j)=\lambda_\tau\,\mathbf1_{\{j=x\}}\quad(j\ne m).
+ \label{eq:mask}
+\end{equation}
+掩码的概率 $1-\kappa_\tau$ 乘以 $\lambda_\tau$，恰好得到流入 $x$ 的概率流量 $\dot\kappa_\tau$。在线性调度 $\kappa_\tau=\tau$ 下，速率 $1/(1-\tau)$ 在终点附近趋于无穷，揭开的概率 $q_{\tau,s}=(s-\tau)/(1-\tau)$ 仍不超过 $1$。
+
+对于长度为 $L$ 的序列 $X$，给定完整序列后，每个位置独立抽取揭开时刻，且时刻与内容独立。记 $z^{i\to a}$ 为将序列 $z$ 的第 $i$ 位改为符号 $a$ 后的序列。在长度为 $h$ 的小区间内，两个指定掩码同时揭开的概率为 $O(h^2)$，计算一阶速率时只需考虑单个位置。由式~\eqref{eq:dfm}，仅改变一位的边缘速率为
+\begin{equation}
+ R_\tau^*(z,z^{i\to a})
+ =\mathbf1_{\{z_i=m\}}\lambda_\tau
+ \Pr(X_i=a\mid Z_\tau=z).
+ \label{eq:mask-rate}
+\end{equation}
+对所有符号 $a$ 求和，每个掩码的总跳转速率都是 $\lambda_\tau$，由调度决定。填入的符号按给定可见内容的后验分布抽取。掩码位置与内容独立，因此掩码图案的概率在贝叶斯公式中约去。
+
+\subsection{加权交叉熵与序列采样}
+
+令 $q_{\theta,i}(a\mid z,\tau)$ 表示网络预测的第 $i$ 位类别分布。保持式~\eqref{eq:mask-rate} 中的总速率不变，用 $q_{\theta,i}$ 代替未知的类别后验。考虑一个很短的时间区间 $[\tau,\tau+h]$，当前序列共有 $M$ 个掩码。模型在这一小段时间内的转移概率满足
+\[
+ \begin{aligned}
+ P_\theta(z\to z^{i\to a})&=h\lambda_\tau q_{\theta,i}(a\mid z,\tau)+o(h),\quad z_i=m,\\
+ P_\theta(z\to z)&=1-h M\lambda_\tau+o(h).
+ \end{aligned}
+\]
+停留概率的一阶项与模型参数无关。若第 $i$ 位发生跳转，取负对数后与参数有关的部分为 $-\log q_{\theta,i}(X_i\mid z,\tau)$。该位在这一步被揭开的概率为 $h\lambda_\tau+o(h)$。对可能发生的跳转取期望，再沿时间积分，便得加权交叉熵目标\cite{shi2024masked}
+
+\begin{equation}
+ \mathcal L_{\rm mask}
+ =\int_0^1\E\left[
+ \lambda_\tau\sum_{i:Z_{\tau,i}=m}-\log q_{\theta,i}(X_i\mid Z_\tau,\tau)
+ \right]\dd\tau .
+ \label{eq:mask-ce}
+\end{equation}
+由式~\eqref{pre:class}，固定输入后，交叉熵最小时网络输出的就是所需的类别后验。
+
+临近终点，$\lambda_\tau$ 可能很大，仍处于掩码状态的概率却很小。设 $\ell_i=-\log q_{\theta,i}(X_i\mid Z_\tau,\tau)$，则
+\[
+ \E[\lambda_\tau\mathbf1_{\{Z_{\tau,i}=m\}}\ell_i]
+ =\underbrace{\lambda_\tau(1-\kappa_\tau)}_{\dot\kappa_\tau}
+ \E[\ell_i\mid Z_{\tau,i}=m].
+\]
+因子 $1-\kappa_\tau$ 正好消去了速率的分母。因此训练时可以先选定一个必定被遮住的位置，再按密度 $\dot\kappa_\tau$ 抽取时刻。线性调度下，这就是均匀抽样。
+
+\begin{procedure}{掩码流的训练与采样}
+\begin{enumerate}
+ \item \textbf{训练。}抽取序列 $X$，按密度 $\dot\kappa_\tau$ 抽时刻 $\tau$，均匀抽取位置 $i$。将该位遮住，其余各位独立地以概率 $\kappa_\tau$ 保留真值。用 $L\ell_i$ 估计式~\eqref{eq:mask-ce} 并更新参数。
+ \item \textbf{逐位采样。}从全掩码出发，独立抽取 $U_i\sim\mathrm{Unif}(0,1)$，按 $T_i=\kappa^{-1}(U_i)$ 递增的顺序，依次从 $q_{\theta,i}(\cdot\mid z,T_i)$ 抽取符号并写回。
+ \item \textbf{分批采样。}对相邻网格时刻 $\tau<s$，以概率 $q_{\tau,s}$ 独立选取每个剩余掩码，用本轮预测并行填入所选位置。最后一步 $q_{\tau,1}=1$。
+\end{enumerate}
+\end{procedure}
+
+由于揭开次序与内容独立，对任意给定的次序 $i_1,\ldots,i_L$，理想的逐位采样恰好实现了联合概率的链式分解
+\[
+ \Pr(X=x)=\prod_{j=1}^L \Pr(X_{i_j}=x_{i_j}\mid X_{i_1}=x_{i_1},\ldots,X_{i_{j-1}}=x_{i_{j-1}}).
+\]
+并行采样时，式~\eqref{eq:mask-step} 仍能准确给出每个位置在本轮被选中的概率。但同批符号都根据更新前的序列预测，抽样时忽略了它们之间的依赖。
+
+图~\ref{fig:mask-parallel} 中，第一位一旦确定，第二位也随之确定。逐位采样会据此更新第二位的后验。并行采样省去了这次更新，即使各自的后验都准确，也可能生成错误的组合。
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=.94\linewidth]{figures/fig_l10_mask.pdf}
+ \caption{数据只含等概率的 $00$ 和 $11$。从 $mm$ 出发，两位单独看都服从均匀分布。左图揭开第一位后更新第二位的后验，右图同时独立抽两次，有一半概率产生数据中不存在的组合。}
+ \label{fig:mask-parallel}
+\end{figure}
+每个位置在第 $n$ 批揭开的概率为 $\Delta\kappa_n=\kappa_{\tau_{n+1}}-\kappa_{\tau_n}$。两个位置独立选择批次，同批的概率为 $\sum_n(\Delta\kappa_n)^2$。在图示分布下，只有同批揭开时才可能出错，条件错误率为 $1/2$。若后验准确且可见率等分为 $N$ 段，则同批的概率为 $N(1/N)^2=1/N$，生成错误组合的概率为 $1/(2N)$。
+
+\newpage
+\subsection{表征对齐的统计含义}
+
+除了预测被遮住的符号，还可以让网络的中间层预测完整样本的特征。这种训练方法称为表征对齐（Representation Alignment，REPA），最初用于连续扩散与流模型\cite{yu2025repa}。
+
+固定参考编码器，用它从干净样本 $X$ 提取目标特征 $T$。生成网络读入 $(Z_\tau,\tau)$，第 $\ell$ 层输出 $H_\ell$。用可训练的映射 $g_\psi$ 将 $H_\ell$ 投影到目标特征空间。若两组特征的时间分辨率不同，需先在时间上对齐。
+
+在 $M$ 个对应位置上比较向量方向，常用的余弦损失为
+\begin{align}
+ \mathcal L_{\rm align}
+ &=\E\left[\frac1M\sum_{i=1}^M
+ \left(1-\frac{g_\psi(H_{\ell,i})^\top T_i}{\|g_\psi(H_{\ell,i})\|\,\|T_i\|}\right)\right],\notag\\
+ \mathcal L&=\mathcal L_{\rm gen}+\lambda\mathcal L_{\rm align},\qquad\lambda\ge0 .
+ \label{eq:repa}
+\end{align}
+其中 $\mathcal L_{\rm gen}$ 是生成损失。两个向量方向一致时，余弦损失为零。参考编码器和投影层只用于训练，采样方程保持不变。
+
+固定一个位置，记目标特征为 $T$，隐藏表示为 $H$。给定噪声水平 $\tau$，条件互信息 $I(T;H\mid\tau)$ 衡量 $H$ 保留了多少与 $T$ 有关的信息。用条件模型 $r_\psi(T\mid H,\tau)$ 预测 $T$，可得到一个便于优化的下界。
+
+\begin{proposition}[表征的互信息下界]\label{prop:repa}
+用 $\mathcal H$ 表示熵。设各项有限，则有 Barber--Agakov 下界\cite{barber2003info}
+\begin{equation}
+ I(T;H\mid\tau)\ge
+ \mathcal H(T\mid\tau)+\E\log r_\psi(T\mid H,\tau).
+ \label{eq:ba}
+\end{equation}
+\end{proposition}
+\begin{proof}
+由互信息的条件熵表示，
+\begin{align*}
+ I(T;H\mid\tau)
+ &=\mathcal H(T\mid\tau)+\E\log p(T\mid H,\tau)\\
+ &=\mathcal H(T\mid\tau)+\E\log r_\psi(T\mid H,\tau)\\
+ &\quad+\E_{H,\tau}\KL\bigl(p(\cdot\mid H,\tau)\|r_\psi(\cdot\mid H,\tau)\bigr).
+\end{align*}
+最后一项是相对熵的平均值，非负。去掉这一项就得到下界。
+\end{proof}
+
+参考编码器固定时，$\mathcal H(T\mid\tau)$ 与训练参数无关。若 $T$ 是类别，增大右端的第二项就是降低分类交叉熵。若 $T$ 是连续特征，取 $r_\psi$ 为均值 $g_\psi(H)$、方差固定的高斯分布，得到的就是平方误差。
+
+将目标和预测归一化为单位向量 $t,a$，对目标方向 $t$ 应用上述下界。在单位球面上取 $r_\psi(t\mid H,\tau)\propto\exp(\kappa a^\top t)$，其中 $\kappa>0$ 固定。旋转不改变球面上的积分，归一化常数与 $a$ 无关。因此负对数密度等于 $\kappa(1-a^\top t)$ 加常数。最小化式~\eqref{eq:repa} 中的余弦损失，等价于最大化 $I(t;H\mid\tau)$ 的这一界。
+
+选择对齐层时，除了考察它能否预测目标特征，还要看它在多大程度上影响最终输出。归因引导的表征对齐（Attribution-Guided Representation Alignment，AG-REPA）逐层调节门控，观察输出速度随之改变的幅度，据此选择监督层并分配权重\cite{zhang2026agrepa}。

@@ -1,0 +1,225 @@
+% 手稿 Batch_02，第 9 页下部至第 12 页上部。
+\lesson{流匹配与条件流匹配}
+
+第四讲先估计得分，再把得分换算为速度，用来推动样本从噪声走向数据。流匹配直接用速度训练网络。最简单的办法是将噪声 $\epsilon$ 与干净样本 $x_0$ 连成直线，令样本在单位时间内匀速走完全程，
+\[
+ z_\tau=(1-\tau)\epsilon+\tau x_0,\qquad
+ v_\tau=\frac{\mathrm d z_\tau}{\mathrm d\tau}=x_0-\epsilon .
+\]
+在同一时刻，经过同一位置的粒子却可能有不同的速度。网络只知道当前位置 $z$ 和时刻 $\tau$，用平方损失训练，学到的是给定这两个量时的平均速度。这个平均有一个重要性质。让所有粒子按它运动，虽然单个粒子的轨迹会变，粒子在每个时刻的分布却与直线插值相同。
+
+\subsection{连续归一化流与概率路径}
+
+这里 $\tau$ 沿生成方向递增，$\tau=0$ 对应起始分布，$\tau=1$ 对应数据分布。下标 $0$ 在 $x_0$ 中仍表示干净数据。若把第四讲的扩散时间改记为 $\tau=1-t$，相应的速度也要变号。
+
+\begin{definition}[流映射]
+给定速度场 $u_\tau\colon\R^d\to\R^d$，从 $y$ 出发的粒子在时刻 $\tau$ 的位置记为 $\psi_\tau(y)$。若初值问题
+\begin{equation}
+ \frac{\mathrm d}{\mathrm d\tau}\psi_\tau(y)=u_\tau\bigl(\psi_\tau(y)\bigr),
+ \qquad\psi_0(y)=y
+ \label{eq:flow-map}
+\end{equation}
+有唯一解，则映射 $y\mapsto\psi_\tau(y)$ 称为流映射。令 $Y\sim p_0$，记 $Z_\tau=\psi_\tau(Y)$ 的分布为 $p_\tau$，也写作 $p_\tau=(\psi_\tau)_\#p_0$。
+\end{definition}
+
+固定起点 $y$，记录它在各个时刻的位置，得到一条样本轨迹。固定时刻 $\tau$，统计全部粒子的位置，得到边缘分布 $p_\tau$。随时间变化的这一族分布称为\textbf{概率路径}。若密度存在，仍记为 $p_\tau$。由式~\eqref{eq:continuity}，
+\begin{equation}
+ \partial_\tau p_\tau(z)+\nabla_z\cdot\bigl(p_\tau(z)u_\tau(z)\bigr)=0 .
+ \label{eq:fm-continuity}
+\end{equation}
+同一条概率路径可以由不同的速度场产生。例如，二维标准高斯分布具有旋转对称性，所有粒子静止或以相同角速度绕原点旋转，分布都保持不变。
+
+用可逆的流把简单的起始分布变换为复杂分布，便得到连续归一化流（Continuous Normalizing Flow，CNF）。它还有一个便于计算似然的性质。展开散度 $\nabla\cdot(p_\tau u_\tau)=u_\tau\cdot\nabla p_\tau+p_\tau\nabla\cdot u_\tau$，沿着 $\dot Z_\tau=u_\tau(Z_\tau)$ 求导，可得
+\begin{align*}
+ \frac{\mathrm d}{\mathrm d\tau}\log p_\tau(Z_\tau)
+ &=\frac{\partial_\tau p_\tau(Z_\tau)+u_\tau(Z_\tau)\cdot\nabla p_\tau(Z_\tau)}{p_\tau(Z_\tau)}\\
+ &=-\nabla\cdot u_\tau(Z_\tau).
+\end{align*}
+散度为正时，相邻粒子占据的体积增大，密度随之减小。把上式沿轨迹积分，得
+\begin{equation}
+ \log p_1(Z_1)=\log p_0(Z_0)-\int_0^1\nabla\cdot u_\tau(Z_\tau)\dd\tau .
+ \label{eq:cnf-density}
+\end{equation}
+给定数据端的样本，沿流反向积分可同时求得 $Z_0$ 和上式中的散度积分\cite{song2021sde}。高维情形可取 $\E[\xi\xi^\top]=\I$，由 $\nabla\cdot u=\tr(Du)=\E[\xi^\top(Du)\xi]$ 估计散度，省去显式构造整个雅可比矩阵的开销。
+
+若用上式计算一条样本的似然，需要沿途多次计算速度和散度。流匹配（Flow Matching，FM）\cite{lipman2023fm,mit-flow} 采用另一种训练目标。选定一条从 $p_0$ 到 $\pdata$ 的概率路径，设 $u_\tau$ 是产生这条路径的速度场，令
+\begin{equation}
+ \mathcal L_{\rm FM}(\theta)=
+ \E_{\tau,z_\tau}\big\|u_\theta(z_\tau,\tau)-u_\tau(z_\tau)\big\|^2 ,
+ \qquad \tau\sim\mathcal U(0,1),\quad z_\tau\sim p_\tau .
+ \label{eq:fm-risk}
+\end{equation}
+对每个样本，训练时只需在随机抽取的时刻比较预测速度和目标速度。困难在于如何得到目标速度 $u_\tau(z)$。以直线插值为例，给定一对端点就能算出单个粒子的速度，但在时刻 $\tau$ 经过 $z$ 的粒子可能有不同的终点。
+
+\subsection{条件概率路径与边缘速度场}
+
+固定一个干净样本 $x_0$ 作为终点，让起点服从先验分布。记这组粒子在时刻 $\tau$ 的密度为 $p_\tau(z\mid x_0)$，选取一个已知的速度场 $u_\tau(z\mid x_0)$，使它们逐渐向 $x_0$ 集中。再对所有可能的终点取平均，得到边缘密度
+\[
+ p_\tau(z)=\int p_\tau(z\mid x_0)\,\pdata(\mathrm dx_0).
+\]
+当数据集包含 $M$ 个等权样本时，积分就是 $M$ 个条件密度的平均。若每组粒子都从同一先验出发，起点的混合分布仍是这个先验。若每组最后集中到自己的 $x_0$，所有终点合起来恰好服从数据分布。
+
+\begin{theorem}[边缘速度的条件平均公式]
+设各组的条件密度与条件速度均满足连续性方程，且积分与求导可交换。在 $p_\tau(z)>0$ 处定义
+\begin{equation}
+ \begin{aligned}
+ u_\tau(z)&=\int u_\tau(z\mid x_0)
+       \frac{p_\tau(z\mid x_0)}{p_\tau(z)}\,\pdata(\mathrm dx_0)\\
+ &=\E\big[u_\tau(z\mid X_0)\mid z_\tau=z\big].
+ \end{aligned}
+ \label{eq:marginal-vel}
+\end{equation}
+则 $u_\tau$ 与混合密度 $p_\tau$ 满足式~\eqref{eq:fm-continuity}。
+\end{theorem}
+\begin{proof}
+对混合密度求时间导数，代入各组的连续性方程，
+\begin{align*}
+ \partial_\tau p_\tau(z)
+ &=\int\partial_\tau p_\tau(z\mid x_0)\,\pdata(\mathrm dx_0)\\
+ &=-\nabla_z\cdot\int p_\tau(z\mid x_0)u_\tau(z\mid x_0)\,\pdata(\mathrm dx_0)\\
+ &=-\nabla_z\cdot\big[p_\tau(z)u_\tau(z)\big].
+\end{align*}
+第二行的积分是各组粒子在 $z$ 处的通量之和。除以总密度，就得到了边缘速度。每组的权重由两个因素决定，一是这组在全部样本中的占比，二是该组在 $z$ 处的条件密度。两者相乘后再除以总密度，正是给定当前位置后，粒子属于这一组的后验概率。
+\end{proof}
+
+图~\ref{fig:fm-current} 中，两组粒子在原点处的速度大小相等、方向相反。由于原点附近向右运动的粒子更多，向右的通量大于向左的通量，因而边缘速度指向右方。
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+ \begin{scope}[x=1.48cm,y=4.0cm]
+  \draw[->,muted] (-1.91,0)--(1.96,0) node[right]{$z$};
+  \draw[densely dotted,muted] (0,0)--(0,.59);
+  \draw[gold,thick,dashed,domain=-1.84:1.84,samples=90] plot(\x,{.26596*exp(-2*(\x+.5)^2)});
+  \draw[blue,thick,domain=-1.84:1.84,samples=90] plot(\x,{.53192*exp(-2*(\x-.5)^2)});
+  \draw[muted] (0,0)--(0,-.018) node[below,ink] {$0$};
+  \fill[gold] (0,.16131) circle[radius=1.55pt];
+  \fill[blue] (0,.32262) circle[radius=1.55pt];
+  \node[gold] at (-.9,.36) {向左运动};
+  \node[blue] at (1.33,.47) {向右运动};
+ \end{scope}
+ \begin{scope}[shift={(7.1,0)}]
+  \draw[muted,dotted] (0,-.04)--(0,2.47);
+  \draw[->,gold,thick] (0,2.08)--(-1.48,2.08);
+  \draw[->,blue,thick] (0,1.25)--(1.48,1.25);
+  \draw[->,teal,very thick] (0,.37)--(.493,.37);
+  \node[anchor=west] at (1.65,2.08) {向左的速度};
+  \node[anchor=west] at (1.65,1.25) {向右的速度};
+  \node[anchor=west] at (1.65,.37) {边缘速度};
+  \node at (0,-.32){$z=0$};
+ \end{scope}
+\end{tikzpicture}
+\caption{左图的两条曲线分别表示两组粒子对总密度的贡献。在原点处，两点的高度之比等于两组粒子的后验概率之比。右图的绿色箭头表示用这两个概率加权得到的平均速度。}
+\label{fig:fm-current}
+\end{figure}
+
+\subsection{条件流匹配与高斯插值}
+
+若直接用式~\eqref{eq:marginal-vel} 计算训练标签，每个位置都要对所有可能的终点积分。条件流匹配（Conditional Flow Matching，CFM）利用平方损失的性质省去了这个积分。每次只抽一个 $x_0$，用该组速度 $v_\tau=u_\tau(z_\tau\mid x_0)$ 作为标签，
+\begin{equation}
+ \mathcal L_{\rm CFM}(\theta)
+ =\E_{\tau,x_0,z_\tau}\|u_\theta(z_\tau,\tau)-v_\tau\|^2,
+ \qquad x_0\sim\pdata,\quad z_\tau\sim p_\tau(\cdot\mid x_0).
+ \label{eq:cfm}
+\end{equation}
+这里的条件 $x_0$ 用来构造输入与标签，速度网络的输入仍为 $(z_\tau,\tau)$。
+
+\begin{theorem}[条件流匹配的梯度等价性]
+假定抽样分布与参数 $\theta$ 无关，且下式各项有限，则
+\[
+ \mathcal L_{\rm CFM}(\theta)=\mathcal L_{\rm FM}(\theta)
+   +\E\|v_\tau-u_\tau(z_\tau)\|^2 .
+\]
+两种损失相差一个与 $\theta$ 无关的常数，故在可微处有相同的参数梯度。
+\end{theorem}
+\begin{proof}
+由式~\eqref{eq:marginal-vel}，给定 $(z_\tau,\tau)$，标签 $v_\tau$ 的条件均值是 $u_\tau(z_\tau)$。于是两个平方损失展开后的交叉项满足
+\begin{align*}
+ \E[u_\theta(z_\tau,\tau)^\top v_\tau]
+ &=\E\big[u_\theta(z_\tau,\tau)^\top\E[v_\tau\mid z_\tau,\tau]\big]\\
+ &=\E[u_\theta(z_\tau,\tau)^\top u_\tau(z_\tau)].
+\end{align*}
+故两式相减只剩 $\E\|v_\tau\|^2-\E\|u_\tau(z_\tau)\|^2$。将上式的网络换成 $u_\tau$，同理可将此差写成 $\E\|v_\tau-u_\tau(z_\tau)\|^2$。
+\end{proof}
+
+即使网络准确预测了边缘速度，条件流匹配的损失也可能大于零。同一位置、同一时刻的速度标签仍有差异。这些标签相对平均速度的均方偏差，正是两种损失之间的常数。
+
+最常用的条件路径是高斯插值。取 $\epsilon\sim\N(0,\I)$ 与 $x_0$ 独立，令
+\begin{equation}
+ z_\tau=\alpha_\tau x_0+\sigma_\tau\epsilon,\qquad
+ p_\tau(z\mid x_0)=\N(z\mid\alpha_\tau x_0,\sigma_\tau^2\I).
+ \label{eq:gaussian-fm}
+\end{equation}
+通常取 $(\alpha_0,\sigma_0)=(0,1)$、$(\alpha_1,\sigma_1)=(1,0)$。固定同一对 $(x_0,\epsilon)$，对时间求导得到样本速度。在 $\sigma_\tau>0$ 时消去 $\epsilon$，得到条件速度场
+\begin{equation}
+ v_\tau=\dot\alpha_\tau x_0+\dot\sigma_\tau\epsilon,\qquad
+ u_\tau(z\mid x_0)=\dot\alpha_\tau x_0+
+         \frac{\dot\sigma_\tau}{\sigma_\tau}(z-\alpha_\tau x_0).
+ \label{eq:gaussian-target}
+\end{equation}
+右式第一项描述这组粒子的中心如何移动，第二项描述粒子围绕中心的收缩或扩张。训练时可以直接用左式，避免在数据端除以很小的 $\sigma_\tau$。
+
+取 $\alpha_\tau=\tau$、$\sigma_\tau=1-(1-\sigma_{\min})\tau$，路径是一条直线，终点保留标准差为 $\sigma_{\min}$ 的高斯扰动\cite{lipman2023fm}。令 $\sigma_{\min}=0$，终点恰为 $x_0$。此时
+\[
+ v_\tau=x_0-\epsilon,\qquad
+ u_\tau(z\mid x_0)=\frac{x_0-z}{1-\tau},\qquad
+ u_\tau(z)=\frac{\E[X_0\mid z_\tau=z]-z}{1-\tau}.
+\]
+条件速度等于剩余位移除以剩余时间。边缘速度则把未知的终点换成了它的后验均值。
+
+\subsection{直线插值与生成轨迹}
+
+无附加扰动的独立条件流匹配（Independent Conditional Flow Matching，I-CFM）与从独立配对开始的第一轮整流（Rectified Flow）共用以下目标\cite{tong2023otcfm,liu2022rectified}，
+\begin{equation}
+ \mathcal L_{\rm lin}(\theta)=\E_{\tau,x_0,\epsilon}
+ \left\|u_\theta\big((1-\tau)\epsilon+\tau x_0,\tau\big)-(x_0-\epsilon)\right\|^2 .
+ \label{eq:linear-fm}
+\end{equation}
+
+\begin{procedure}{独立直线插值的训练与采样}
+\begin{enumerate}
+ \item 训练时独立抽取 $x_0\sim\pdata$、$\epsilon\sim\N(0,\I)$、$\tau\sim\mathcal U(0,1)$，合成 $z_\tau$。以 $x_0-\epsilon$ 为标签，按式~\eqref{eq:linear-fm} 的小批量均值更新 $\theta$。
+ \item 生成时抽取 $Z_0\sim\N(0,\I)$，在网格 $0=\tau_0<\cdots<\tau_N=1$ 上按欧拉法逐步更新，
+ \[
+ Z_{\tau_{n+1}}=Z_{\tau_n}+(\tau_{n+1}-\tau_n)u_\theta(Z_{\tau_n},\tau_n).
+ \]
+ 以最后一步的 $Z_1$ 为生成样本。
+\end{enumerate}
+\end{procedure}
+
+训练时固定一对端点，插值点 $z_\tau$ 沿直线匀速运动。生成时，粒子 $Z_\tau$ 以当前位置的边缘速度前进。位置和时刻一变，各个终点的后验概率也随之改变，因而生成的粒子可能减速，甚至掉头。
+
+设 $\epsilon,x_0$ 是独立的标准正态变量。此时 $\operatorname{Var}(z_\tau)=(1-\tau)^2+\tau^2=:h_\tau^2$，且 $\operatorname{Cov}(z_\tau,x_0-\epsilon)=\tau-(1-\tau)=2\tau-1$。由联合高斯的条件均值公式，
+\begin{equation}
+ u_\tau(z)=\frac{2\tau-1}{h_\tau^2}z=\frac{\dot h_\tau}{h_\tau}z,
+ \qquad Z_\tau=h_\tau Z_0 .
+ \label{eq:normal-flow}
+\end{equation}
+前半程 $2\tau-1<0$，粒子向原点靠拢。过了中点，粒子又逐渐散开。每一时刻 $Z_\tau$ 与 $z_\tau$ 都同分布，但 $h_1=1$ 意味着生成的粒子最终各自回到了起点。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=5.35cm,y=.81cm,>=Stealth,font=\small]
+ \foreach \i in {0,1}{
+ \begin{scope}[shift={({\i*1.33},0)}]
+   \draw[->,muted] (0,0)--(1.08,0) node[right] {$\tau$};
+   \draw[muted!65] (0,-1.58)--(0,1.58);
+   \draw[densely dotted,muted] (1,-1.58)--(1,1.58);
+   \node[below] at (0,-1.55) {$0$};
+   \node[below] at (1,-1.55) {$1$};
+   \foreach \z/\dest in {-1.4/.64,-.64/-1.4,.64/1.4,1.4/-.64}{
+    \ifnum\i=0
+     \draw[blue,thick] (0,\z)--(1,\dest);
+    \else
+     \draw[teal,thick,domain=0:1,samples=51] plot(\x,{\z*sqrt((1-\x)^2+\x^2)});
+    \fi
+   }
+  \end{scope}
+ }
+ \node at (.5,1.89) {若干训练样本的直线插值};
+ \node at (1.83,1.89) {边缘速度场的积分轨迹};
+\end{tikzpicture}
+\caption{训练时的直线插值与式~\eqref{eq:normal-flow} 的生成轨迹。半程处的标准差为 $1/\sqrt 2$。}
+\label{fig:crossing-paths}
+\end{figure}
+
+若只按初速度 $u_0(z)=-z$ 走一步，所有样本都会停在原点。误差来自用初速度代替整段运动的平均速度。

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预测与采样 · 两个解析例子</title>
+<style>
+:root{--ink:#142e41;--blue:#204e7c;--teal:#00766f;--warm:#aa4b19;--muted:#516679;--rule:#d4dfe4;--sheet:#fff;--light:#f2f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.78 "Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1060px,92%);margin:0 auto;padding:38px 0 64px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,33px);line-height:1.43}
+h1 span{color:var(--muted);font-size:.66em;font-weight:450;margin-left:.85em}
+h2{font-size:clamp(20px,2.35vw,25px);line-height:1.5}
+h2 span{color:var(--teal);font-family:Georgia,serif;margin-right:.64em}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;border-bottom:2px solid var(--blue);padding-bottom:16px}
+nav{display:flex;gap:20px;font-size:15px}
+a{color:var(--blue);text-underline-offset:4px}
+section{padding:30px 0 33px;scroll-margin:5px}
+section+section{border-top:1px solid var(--rule)}
+.lead{margin:.65em 0 1.15em;max-width:61em}
+.pair{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(320px,1fr);align-items:center;gap:clamp(26px,4vw,50px)}
+.plot{min-width:0}
+svg{width:100%;height:305px;display:block;overflow:visible}
+#orbit{height:275px}
+svg text{font:14px "Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+.tools{background:var(--light);padding:16px 21px 17px;border-radius:6px}
+.row,.key div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+strong,label{font-weight:630}
+output,.key b{font-weight:650;font-size:18px;color:var(--ink)}
+input[type=range]{margin:0 0 9px;width:100%;accent-color:var(--teal);cursor:pointer;display:block;height:26px}
+:focus-visible{outline:3px solid #3680c2;outline-offset:3px}
+.low{font-size:14px;color:var(--muted)}
+.key{line-height:1.85;display:grid;gap:1px;font-size:15px;padding-top:9px;border-top:1px solid var(--rule)}
+.key b.warm,.warm{color:var(--warm)}
+.key b.blue,.blue{color:var(--blue)}
+.key b.teal,.teal{color:var(--teal)}
+button{appearance:none;border:1px solid #bdcdd9;background:white;color:var(--blue);border-radius:4px;font:inherit;font-size:15px;min-height:37px;padding:2px 4px;cursor:pointer}
+button:hover{border-color:var(--blue)}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:5px 0 14px}
+#steps{grid-template-columns:repeat(6,minmax(0,1fr))}
+.math{font-family:"Cambria Math",Cambria,Georgia,"Times New Roman",serif;font-size:1.08em}
+sup,sub{line-height:0}
+.legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 28px;color:var(--muted);font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:28px;border-top:3px solid var(--blue)}
+.legend .dashed{border-color:var(--warm);border-top-style:dashed}
+.note{margin-top:18px;padding-left:16px;border-left:3px solid var(--teal)}
+.note strong{color:var(--teal)}
+details{margin-top:13px}
+summary{width:fit-content;color:var(--blue);font-size:15px;font-weight:570;cursor:pointer;user-select:none}
+details p{margin-top:.7em}
+.formula{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px 1.7em;background:var(--light);padding:10px 11px;margin-top:10px;border-radius:4px;font-size:18px}
+.formula span{white-space:nowrap}
+@media(max-width:800px){
+ main{padding:22px 0 32px;width:91%}
+ .pair{grid-template-columns:1fr;gap:16px}
+ .tools{grid-row:1;padding:13px 17px}
+ section{padding:22px 0 24px}
+ .lead{margin-bottom:12px}
+ .note{margin-top:9px}
+ svg{height:258px}
+ #orbit{height:235px}
+ .choices{margin-bottom:10px}
+ .key{line-height:1.65}
+ .legend{gap:1px 14px}
+}
+@media(max-width:390px){
+ body{font-size:15px}
+ .tools{padding:12px}
+ .formula{font-size:16px}
+ .legend i{width:21px}
+ button{font-size:14px}
+}
+@media print{main{width:100%;padding:0}header nav{display:none}section{break-inside:avoid}.tools,button{print-color-adjust:exact}body{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>预测与采样<span>两个解析例子</span></h1>
+<nav aria-label="示例导航"><a href="#score">得分与速度</a><a href="#euler">积分误差</a></nav>
+</header>
+<section id="score">
+<h2><span>01</span>双峰分布中的得分与速度</h2>
+<p class="lead">目标 <i class="math">Y</i> 等概率取 −1 或 +1，初始噪声 <i class="math">ε</i> 为独立标准正态变量。沿 <span class="math"><i>X</i><sub>t</sub> = (1−<i>t</i>)<i>ε</i> + <i>tY</i></span> 插值，密度从单峰逐渐变成双峰。得分指向当前密度增大的方向，速度描述样本随时间向哪里移动。</p>
+<div class="pair">
+<div class="plot"><svg id="density" role="img" aria-label="两组高斯的混合密度及当前位置的得分和速度方向"></svg>
+<div class="legend">箭头只表示方向，圆点表示零。</div></div>
+<div class="tools">
+<div class="row"><label for="t">生成时间 <i class="math">t</i></label><output id="tout" for="t"></output></div>
+<input type="range" id="t" min=".10" max=".84" step=".01" value=".45">
+<div class="row"><label for="x">当前位置 <i class="math">x</i></label><output id="xout" for="x"></output></div>
+<input type="range" id="x" min="-1.25" max="1.25" step=".01" value=".20">
+<div class="choices" role="group" aria-label="代表性位置">
+<button type="button" data-t=".45" data-x=".20">方向相反</button>
+<button type="button" data-t=".72" data-x=".30">双峰之间</button>
+<button type="button" data-t=".72" data-x="0">对称中心</button>
+</div>
+<div class="key">
+<div><span>后验均值 <i class="math">m</i></span><b id="mean" class="blue"></b></div>
+<div><span>得分 <i class="math">s</i></span><b id="s" class="warm"></b></div>
+<div><span>速度 <i class="math">v</i></span><b id="v" class="teal"></b></div>
+</div>
+</div>
+</div>
+<p class="note" id="direction" aria-live="polite"></p>
+<details>
+<summary>由后验均值推导得分与速度</summary>
+<p>给定目标 <i class="math">Y</i>，中间状态服从均值为 <i class="math">tY</i>、方差为 <span class="math">(1−<i>t</i>)²</span> 的高斯分布。把两个分量在 <i class="math">x</i> 处的密度相除，取对数，就得到目标为 +1 相对 −1 的后验对数几率。记 <span class="math">π = P(<i>Y</i> = +1 | <i>X</i><sub>t</sub> = <i>x</i>)</span>，则</p>
+<div class="formula math"><span>log[π / (1−π)] = 2<i>tx</i> / (1−<i>t</i>)²,</span><span><i>m</i> = 2π−1 = tanh[<i>tx</i> / (1−<i>t</i>)²].</span></div>
+<p>对混合密度的对数求导，相当于按后验权重平均两个分量的得分。直线插值的条件速度则由 <span class="math"><i>Y</i>−<i>ε</i> = (<i>Y</i>−<i>x</i>)/(1−<i>t</i>)</span> 求条件期望得到。</p>
+<div class="formula math"><span class="warm"><i>s</i> = (<i>tm</i>−<i>x</i>) / (1−<i>t</i>)²,</span><span class="teal"><i>v</i> = (<i>m</i>−<i>x</i>) / (1−<i>t</i>).</span></div>
+<p>只要 <i class="math">x</i> 严格落在 <i class="math">tm</i> 与 <i class="math">m</i> 之间，两个分子便异号。得分描述固定时刻的局部形状。速度还取决于整条概率路径如何随时间改变。</p>
+</details>
+</section>
+<section id="euler">
+<h2><span>02</span>高斯插值的精确轨迹与欧拉近似</h2>
+<p class="lead">训练时，独立抽取两个标准正态端点，沿直线插值。生成时，从初值 <span class="math"><i>z</i><sub>0</sub></span> 出发，沿学到的边缘速度场积分。精确轨迹先向原点收缩，再回到初值。一步欧拉沿起点切线外推，恰好落到原点。</p>
+<div class="pair">
+<div class="plot"><svg id="orbit" role="img" aria-label="独立高斯端点下的精确流轨迹与欧拉近似"></svg>
+<div class="legend"><span><i></i>精确轨迹</span><span><i class="dashed"></i>欧拉折线</span></div></div>
+<div class="tools">
+<div class="row"><label for="z0">初始位置 <span class="math"><i>z</i><sub>0</sub></span></label><output id="zout" for="z0"></output></div>
+<input type="range" id="z0" min="-2" max="2" step=".05" value="1.5">
+<strong id="stepLabel">等时间步数 <i class="math">K</i></strong>
+<div class="choices" id="steps" role="group" aria-labelledby="stepLabel">
+<button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="4">4</button><button type="button" data-k="8">8</button><button type="button" data-k="16">16</button><button type="button" data-k="64">64</button>
+</div>
+<div class="key">
+<div><span>精确终点</span><b id="exact" class="blue"></b></div>
+<div><span>欧拉终点</span><b id="end" class="warm"></b></div>
+<div><span>终点标准差 <span class="math"><i>A</i><sub>K</sub></span></span><b id="ak"></b></div>
+</div>
+<div class="low">标准差按所有标准正态初值计算。</div>
+</div>
+</div>
+<p class="note" id="error" aria-live="polite"></p>
+<details>
+<summary>瞬时速度与区间平均速度的解析式</summary>
+<p>令 <span class="math"><i>X</i><sub>t</sub> = (1−<i>t</i>)<i>A</i> + <i>tB</i></span>。其方差为 <span class="math"><i>D</i>(<i>t</i>) = (1−<i>t</i>)² + <i>t</i>²</span>。由于 <span class="math"><i>B</i>−<i>A</i></span> 与 <span class="math"><i>X</i><sub>t</sub></span> 联合高斯，协方差为 <span class="math">2<i>t</i>−1</span>，最优回归系数等于协方差除以方差。用这个速度求解常微分方程，得到</p>
+<div class="formula math"><span><i>v</i><sub>t</sub>(<i>x</i>) = (2<i>t</i>−1)<i>x</i> / <i>D</i>(<i>t</i>),</span><span><i>z</i>(<i>t</i>) = √<span style="text-decoration:overline"><i>D</i>(<i>t</i>)</span> <i>z</i><sub>0</sub>.</span></div>
+<p>起点速度为 <span class="math">−<i>z</i><sub>0</sub></span>。精确轨迹的总位移为零，所以它在整个单位时间区间上的平均速度也为零。前半程和后半程的位移相互抵消。训练端点彼此独立，沿边缘速度场积分得到的首尾却完全相同。</p>
+<p>欧拉法每步只取区间起点的速度。设 <span class="math"><i>t</i><sub>j</sub> = <i>j</i> / <i>K</i></span>，则每一步都把当前位置乘以下面的因子。所有因子的乘积 <span class="math"><i>A</i><sub>K</sub></span> 同时决定了终点位置和终点分布。</p>
+<div class="formula math"><span>1 + (2<i>t</i><sub>j</sub>−1) / [<i>K D</i>(<i>t</i><sub>j</sub>)],</span><span><i>z</i><sub><i>K</i></sub> = <i>A</i><sub><i>K</i></sub> <i>z</i><sub>0</sub>.</span></div>
+<p>给定一个初值，只会得到一条轨迹。对所有初值按标准正态分布取样时，终点方差才是 <span class="math"><i>A</i><sub>K</sub>²</span>。</p>
+</details>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const ink='#142e41',blue='#204e7c',teal='#00766f',warm='#aa4b19',muted='#516679',grid='#dce6ed';
+const presets=Array.from(document.querySelectorAll('[data-t]'));
+const steps=Array.from(document.querySelectorAll('[data-k]'));
+let K=1;
+const num=(v,d=4)=>Math.abs(v)<.5*10**(-d)?(0).toFixed(d):v.toFixed(d).replace('-','−');
+const short=v=>String(Number(v.toFixed(3))).replace('-','−');
+function item(svg,tag,attr,content){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attr)el.setAttribute(k,attr[k]);
+  if(content!==undefined)el.textContent=content;
+  svg.appendChild(el);
+}
+function label(svg,x,y,message,anchor='middle',fill=muted){
+  item(svg,'text',{x,y,fill,'text-anchor':anchor},message);
+}
+function line(svg,x1,y1,x2,y2,stroke=grid,weight=1,dash='none'){
+  item(svg,'line',{x1,y1,x2,y2,stroke,'stroke-width':weight,'stroke-dasharray':dash});
+}
+function dot(svg,cx,cy,r,fill,stroke='none'){
+  item(svg,'circle',{cx,cy,r,fill,stroke,'stroke-width':1.5});
+}
+function curve(svg,points,stroke,dash='none'){
+  item(svg,'polyline',{points:points.join(' '),fill:'none',stroke,'stroke-width':2.8,'stroke-dasharray':dash,'stroke-linejoin':'round'});
+}
+function frame(svg){
+  const w=Math.max(svg.clientWidth,245),h=svg.clientHeight;
+  svg.setAttribute('viewBox',[0,0,w,h].join(' '));
+  svg.replaceChildren();
+  return {w,h};
+}
+function arrow(svg,y,x,a,b,val,c,name){
+  const d=Math.sign(val),len=Math.min(45,(b-a)*.135);
+  label(svg,0,y+5,name,'start',c);
+  line(svg,a,y,b,y);
+  if(d===0){dot(svg,x,y,4.1,c);return}
+  line(svg,x,y,x+d*(len-8),y,c,2.7);
+  item(svg,'path',{d:'M '+(x+d*len)+' '+y+' l '+(-d*10)+' -5.4 v 10.8 Z',fill:c});
+}
+function binary(t,x){
+  // Compute the posterior tail separately to preserve signs when |x| = t or 1.
+  const a=Math.abs(x),sign=Math.sign(x),tail=2/(1+Math.exp(2*t*a/(1-t)**2));
+  return {m:sign*(1-tail),s:sign*((t-a)-t*tail)/(1-t)**2,v:sign*((1-a)-tail)/(1-t)};
+}
+function signed(v){
+  if(v===0||Math.abs(v)>=.00005)return num(v);
+  let [m,p]=v.toExponential(2).split('e-');
+  return m.replace('-','−')+' × 10⁻'+[...p].map(j=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[+j]).join('');
+}
+function drawScore(){
+  const t=+$('t').value,x=+$('x').value,{m,s,v}=binary(t,x);
+  for(const btn of presets)btn.setAttribute('aria-pressed',String(t===+btn.dataset.t&&x===+btn.dataset.x));
+  $('tout').textContent=num(t,2);
+  $('xout').textContent=num(x,2);
+  $('mean').textContent=num(m);
+  $('s').textContent=signed(s);
+  $('v').textContent=signed(v);
+  const phrase=(v,left,right)=>v<0?left:right;
+  const location=t<.5?'单峰的峰顶':t===.5?'由单峰转为双峰的临界点':'双峰之间的谷底';
+  if(x===0){
+    $('direction').textContent='此时原点位于'+location+'。由对称性，两个目标的后验概率各为一半，均值、得分和速度均为零。后验均值 0 本身不在目标取值中。';
+  }else{
+    const a=phrase(s,'左','右'),b=phrase(v,'左','右');
+    $('direction').textContent='当前位置 x = '+num(x,2)+'。分量均值的后验平均 tm ≈ '+num(t*m)+'，在该处向'+a+'微移会使密度升高。目标的后验均值 m ≈ '+num(m)+'，样本向'+b+'运动。'+(a===b?'两者此刻同向。':'得分与速度方向相反。')+(Math.min(Math.abs(t*m-x),Math.abs(m-x))<.00005?'图中按未舍入的数值判断方向。':'');
+  }
+  const svg=$('density'),{w,h}=frame(svg),a=44,b=w-12,top=32,base=h-94;
+  const px=z=>a+(z+2)*(b-a)/4;
+  const phi=z=>Math.exp(-.5*(z/(1-t))**2)/((1-t)*Math.sqrt(2*Math.PI));
+  const p=z=>(phi(z-t)+phi(z+t))*.5;
+  const sample=Array.from({length:401},(_,i)=>p(i/100-2));
+  const peak=Math.ceil(5*Math.max(...sample))/5;
+  const py=q=>base-q*(base-top)/peak;
+  label(svg,0,15,'边缘密度 pₜ(x)','start',ink);
+  label(svg,w-1,15,t<=.5?'单峰':'双峰','end');
+  for(const q of [0,peak*.5,peak]){
+    line(svg,a,py(q),b,py(q));
+    label(svg,a-9,py(q)+5,short(q),'end');
+  }
+  for(const z of [-2,-1,0,1,2]){
+    line(svg,px(z),base,px(z),top,grid,1,z===0?'4 3':'none');
+    label(svg,px(z),base+20,short(z));
+  }
+  const pts=sample.map((q,i)=>px(i/100-2)+','+py(q));
+  item(svg,'polygon',{points:a+','+base+' '+pts.join(' ')+' '+b+','+base,fill:'#204e7c','fill-opacity':.07});
+  curve(svg,pts,blue);
+  line(svg,px(x),top,px(x),base,muted,1.2,'3 3');
+  dot(svg,px(x),py(p(x)),4.8,blue,'white');
+  line(svg,px(x),base+28,px(x),h-4,muted,1.2,'3 3');
+  arrow(svg,h-48,px(x),a,b,s,warm,'得分');
+  arrow(svg,h-15,px(x),a,b,v,teal,'速度');
+}
+function D(t){return (1-t)**2+t*t}
+function approx(k){
+  const result=[1];
+  for(let j=0;j<k;j++){
+    const t=j/k;
+    result.push(result[j]*(1+(2*t-1)/(D(t)*k)));
+  }
+  return result;
+}
+function drawOrbit(){
+  const z=+$('z0').value,arr=approx(K),ak=arr[K];
+  for(const btn of steps)btn.setAttribute('aria-pressed',String(K===+btn.dataset.k));
+  $('zout').textContent=num(z,2);
+  $('exact').textContent=num(z);
+  $('end').textContent=num(ak*z);
+  $('ak').textContent=num(ak);
+  const first=z===0?'从原点出发两条轨迹重合，仅看这条轨迹无法判断生成分布。':'';
+  $('error').textContent=first+(K===1?'一步欧拉把任意初值更新为 z₀ + (−z₀) = 0。精确流则把每个初值送回原处，终点标准差仍为 1。':'用 '+K+' 步时，欧拉法将所有初值缩放为原来的 '+num(ak)+' 倍。终点方差为 '+num(ak**2)+'，小于精确值 1。');
+  const svg=$('orbit'),{w,h}=frame(svg),a=46,b=w-12,top=37,base=h-31;
+  const px=t=>a+t*(b-a),py=q=>top+(2-q)*(base-top)/4;
+  label(svg,0,15,'位置 z(t)','start',ink);
+  label(svg,w,15,'生成时间 t →','end');
+  for(let q of [-2,-1,0,1,2]){
+    line(svg,a,py(q),b,py(q),q===0?'#a1b6c5':grid);
+    label(svg,a-7,py(q)+5,short(q),'end');
+  }
+  for(let t of [0,.25,.5,.75,1]){
+    line(svg,px(t),base,px(t),top,grid,1,t===.5?'4 3':'none');
+    label(svg,px(t),base+21,String(t));
+  }
+  const pts=Array.from({length:161},(_,i)=>px(i/160)+','+py(Math.sqrt(D(i/160))*z));
+  curve(svg,pts,blue);
+  dot(svg,b,py(z),4.2,blue);
+  curve(svg,arr.map((r,i)=>px(i/K)+','+py(r*z)),warm,'7 4');
+  for(let j=0;j<=K;j++){
+    if(j===0||j===K||K<=16)dot(svg,px(j/K),py(arr[j]*z),K>8?2.5:3.4,'white',warm);
+  }
+}
+for(const id of ['t','x'])$(id).addEventListener('input',drawScore);
+for(const btn of presets)btn.addEventListener('click',()=>{
+  $('t').value=btn.dataset.t;
+  $('x').value=btn.dataset.x;
+  drawScore();
+});
+$('z0').addEventListener('input',drawOrbit);
+for(const btn of steps)btn.addEventListener('click',()=>{K=+btn.dataset.k;drawOrbit()});
+function draw(){drawScore();drawOrbit()}
+for(const name of ['resize','beforeprint','afterprint'])window.addEventListener(name,draw);
+draw();
+</script>
+</body>
+</html>
